@@ -1,0 +1,30 @@
+name: Rinnova token Instagram
+
+on:
+  schedule:
+    # Il 1° e il 15 di ogni mese (il token dura 60 giorni)
+    - cron: "17 3 1,15 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rinnova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rinnova il token
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: python bot/rinnova_token.py
+      - name: Salva il nuovo token nei Secrets
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          gh secret set IG_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY" < "$RUNNER_TEMP/nuovo_token"
+          rm -f "$RUNNER_TEMP/nuovo_token"
