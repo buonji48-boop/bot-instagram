@@ -162,14 +162,17 @@ def numero_whatsapp():
     return numero
 
 
-def link_whatsapp(dettagli=""):
-    """Link wa.me con il messaggio già scritto (più i dettagli della prenotazione, se ci sono)."""
+def link_whatsapp(dettagli="", testo_completo=""):
+    """Link wa.me con il messaggio già scritto (più i dettagli della prenotazione, se ci sono).
+    Con testo_completo il messaggio già scritto è esattamente quello."""
     numero = numero_whatsapp()
     if not numero:
         return ""
     testo = CONFIG["prenotazioni"].get("messaggio_precompilato", "Ciao! Ti scrivo tramite Zyro")
     if dettagli:
         testo = f"{testo}. {dettagli}"
+    if testo_completo:
+        testo = testo_completo
     return f"https://wa.me/{numero}?text={urllib.parse.quote(testo)}"
 
 

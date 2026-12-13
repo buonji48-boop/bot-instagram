@@ -25,7 +25,7 @@ ISTRUZIONI_DM = """Stai rispondendo in chat privata (DM di Instagram) a un ragaz
 Ti arriva la conversazione recente. Rispondi all'ultimo messaggio (o agli ultimi messaggi) del cliente.
 
 Rispondi SOLO con un oggetto JSON, senza altro testo:
-{"azione": "rispondi" | "prenota" | "tavolo" | "lascia" | "niente",
+{"azione": "rispondi" | "prenota" | "tavolo" | "lavoro" | "lascia" | "niente",
  "risposta": "testo",
  "prenotazione": {"serata": "", "persone": "", "nome": "", "codice_promoter": ""},
  "non_so": ""}
@@ -43,6 +43,10 @@ Rispondi SOLO con un oggetto JSON, senza altro testo:
 - "tavolo": appena il cliente chiede di prenotare un tavolo (anche senza altri dati). In "risposta" scrivi
   una frase breve (es. "Per i tavoli ti segue direttamente lo staff 🔥"); se sai la serata mettila in
   prenotazione.serata. Il link lo aggiunge il sistema.
+- "lavoro": quando il cliente chiede di lavorare con voi o di diventare PR/promoter. Se non sai ancora come
+  si chiama, prima chiediglielo con "rispondi". Quando sai il nome, usa "lavoro", metti il nome in
+  prenotazione.nome e in "risposta" una frase breve (es. "Grande! Scrivi allo staff qui sotto 💪").
+  Il link lo aggiunge il sistema.
 - "lascia": la chat la gestisce lo staff: reclami, problemi avuti a una serata, sicurezza, malori,
   risse, oggetti smarriti, situazioni delicate, insulti, o se il cliente chiede di parlare con una persona.
   In questo caso non rispondere.
@@ -151,7 +155,7 @@ def decidi_risposta(storico, nota_extra=""):
         dati = json.loads(risposta[risposta.index("{"): risposta.rindex("}") + 1])
     except ValueError:
         return {"azione": "lascia", "risposta": ""}
-    if dati.get("azione") not in ("rispondi", "prenota", "tavolo", "lascia", "niente"):
+    if dati.get("azione") not in ("rispondi", "prenota", "tavolo", "lavoro", "lascia", "niente"):
         dati["azione"] = "lascia"
     return dati
 
@@ -311,6 +315,17 @@ def main():
                 aggiungi_statistica(STAT, "richieste_tavolo")
             if invia(uid, risposta):
                 print("Richiesta tavolo: mandato il link WhatsApp.")
+        elif decisione["azione"] == "lavoro":
+            nome_l = ((decisione.get("prenotazione") or {}).get("nome") or "").strip()
+            modello = CONFIG["prenotazioni"].get("messaggio_lavoro", "Ciao sono {nome} e voglio iniziare a fare il pr")
+            testo_wa = modello.replace("{nome}", nome_l) if nome_l else modello.replace(" sono {nome}", "").replace("{nome}", "")
+            link = link_whatsapp(testo_completo=" ".join(testo_wa.split()))
+            if link:
+                frase = CONFIG["prenotazioni"].get("frase_lavoro", "Scrivi a questo numero:")
+                risposta = f"{risposta}\n\n{frase} {link}".strip()
+                aggiungi_statistica(STAT, "richieste_lavoro")
+            if invia(uid, risposta):
+                print("Richiesta di lavoro: mandato il link WhatsApp.")
         elif decisione["azione"] == "rispondi" and risposta:
             if invia(uid, risposta):
                 aggiungi_statistica(STAT, "risposte")

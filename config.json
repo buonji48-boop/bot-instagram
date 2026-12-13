@@ -20,13 +20,15 @@
     "Guardaroba": "C'è solo in alcune serate (è indicato nella lista delle serate) e di solito costa 5€",
     "Come arrivare / parcheggio": "",
     "Compleanni": "",
-    "Diventare promoter": ""
+    "Diventare promoter": "Si può! Basta chiederlo in DM e ti mandiamo il contatto dello staff"
   },
   "prenotazioni": {
     "frase_prenotazione": "Se vuoi confermare la tua prenotazione scrivi a questo numero:",
     "messaggio_precompilato": "Ciao! Ti scrivo tramite Zyro",
-    "chiedi_codice_promoter": true,
-    "frase_tavolo": "Per il tavolo scrivi direttamente a questo numero:"
+    "chiedi_codice_promoter": false,
+    "frase_tavolo": "Per il tavolo scrivi direttamente a questo numero:",
+    "messaggio_lavoro": "Ciao sono {nome} e voglio iniziare a fare il pr",
+    "frase_lavoro": "Scrivi a questo numero:"
   },
   "storie": {
     "modalita": "misto",
