@@ -136,9 +136,9 @@ def contesto_pagina(canale="commenti"):
         "(nessuna serata in programma al momento: di' che le prossime date escono a breve)")
     link = link_whatsapp()
     if canale == "messaggi" and link:
-        come_prenotare = (f"manda questo link WhatsApp e digli di scrivere {pr.get('scrivi_a', 'allo staff')} "
-                          f"dicendo che viene da {p['nome']}: {link}. Parla sempre dello staff, "
-                          "mai di una persona con nome e cognome")
+        frase = pr.get("frase_prenotazione", "Se vuoi confermare la tua prenotazione scrivi a questo numero:")
+        come_prenotare = (f"scrivi ESATTAMENTE questa frase seguita dal link, su una riga a parte: "
+                          f"\"{frase} {link}\". Non nominare mai persone per nome")
     else:
         come_prenotare = "digli di scriverci in DM (messaggio privato) per prenotare"
     return (
