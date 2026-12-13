@@ -25,7 +25,7 @@ Per 2-3 giorni avvia a mano **Actions → Rispondi ai messaggi → Run workflow*
 ### 1. Serate e biglietti
 **Opzione A, `serate.txt`:** dall'app GitHub apri `serate.txt` → matita → modifica → **Commit changes**. Una riga per serata:
 ```
-Sab 20 dicembre | ZYRO NIGHT | Piper Club, Salario | dalle 23:30 | Biglietti rimasti: 40 | 15€ con drink
+Sab 20 dicembre | ZYRO NIGHT | Piper Club, Salario | dalle 21:00 | Biglietti rimasti: 40 | 15€ | guardaroba 5€
 Ven 26 dicembre | XMAS PARTY | Room 26, EUR | dalle 23:30 | SOLD OUT
 ```
 
@@ -42,8 +42,10 @@ Se il foglio non risponde, il bot usa `serate.txt` come riserva.
 In entrambi i casi il bot rilegge le serate **ogni 15 minuti**. Quando i posti stanno per finire, scrivi SOLD OUT con un po' di anticipo. Anche se il bot si confonde, una serata segnata SOLD OUT non riceve mai il link di prenotazione: c'è un controllo nel codice.
 
 ### 2. Domande frequenti → `config.json` → `domande_frequenti`
-Riempi le risposte: dress code, documento, fino a che ora si entra in lista, guardaroba, gruppi, tavoli, parcheggio, pagamento. Le risposte lasciate vuote vengono ignorate.
-`eta_minima` (ora 18): a chi dice di essere più giovane il bot non manda il link.
+Sono già compilate (documento, dress code, gruppi, consumazione, pagamento, guardaroba). Le risposte lasciate vuote vengono ignorate.
+Il guardaroba c'è solo in alcune serate: scrivilo nella riga della serata in `serate.txt` (es. `| guardaroba 5€`).
+`eta` (14-18): a chi dice di avere un'età fuori da questo intervallo il bot non manda il link.
+**Tavoli:** a chi chiede un tavolo il bot manda subito il tuo WhatsApp (con "Richiesta tavolo" già scritto), senza raccogliere altri dati.
 Ogni lunedì il riepilogo ti dice quali domande sono rimaste senza risposta: aggiungile qui.
 
 ### 3. Codici promoter → `config.json` → `promoter`
@@ -99,6 +101,7 @@ In **Actions** avvia ogni workflow con "Modalità prova". La prima volta "Rispon
 ---
 
 ## Da sapere
+- **Serate per minorenni:** il bot usa un linguaggio pulito, non parla mai di alcol, non chiede foto né dati personali (per prenotare basta il nome) e lascia allo staff le chat in cui un ragazzo dice di avere un problema serio.
 - **Se rispondi tu a mano** in una chat, il bot non scrive in quella chat per 12 ore.
 - **Chat delicate** (reclami, sicurezza, chi chiede di parlare con una persona): il bot non risponde e le lascia a te tra i messaggi non letti.
 - Instagram permette di rispondere solo entro **24 ore** dall'ultimo messaggio della persona, e non permette di scrivere per primi.

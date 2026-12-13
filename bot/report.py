@@ -36,6 +36,7 @@ def main():
 - Chat gestite dal bot: **{m.get('chat_gestite', 0)}**
 - Risposte mandate: **{m.get('risposte', 0)}**
 - Link di prenotazione mandati: **{m.get('link_mandati', 0)}**
+- Richieste di tavolo: **{m.get('richieste_tavolo', 0)}**
 - Messaggi automatici delle storie: **{m.get('messaggi_storia', 0)}**
 - Chat lasciate a te (reclami, casi delicati): **{m.get('chat_lasciate_allo_staff', 0)}**
 

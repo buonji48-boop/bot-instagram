@@ -52,7 +52,7 @@ def cfg():
         "c2": _colore(g.get("colore_2", "#FF288C")),
         "accento": _colore(g.get("accento", "#FFE63C")),
         "soglia_ultimi": g.get("soglia_ultimi_biglietti", 20),
-        "invito": g.get("invito", "RISPONDI PER ENTRARE IN LISTA"),
+        "invito": g.get("invito", "RISPONDI PER PRENOTARE"),
     }
 
 

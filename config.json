@@ -2,26 +2,31 @@
   "pagina": {
     "nome": "Zyro",
     "account_instagram": "zyro_event",
-    "descrizione": "Zyro è una grande struttura di promoter che organizza e promuove serate ed eventi in tutta Roma.",
-    "tono": "Amichevole, da ragazzo romano: diretto, informale, dai sempre del tu, qualche emoji (🔥🎉🍾) ma senza esagerare. Mai volgare, mai troppo formale.",
+    "descrizione": "Zyro è una grande struttura di promoter che organizza e promuove serate ed eventi per ragazzi dai 14 ai 18 anni in tutta Roma.",
+    "tono": "Amichevole, da ragazzo romano: diretto, informale, dai sempre del tu, qualche emoji (🔥🎉🎶) ma senza esagerare. Linguaggio pulito, mai volgare, mai troppo formale.",
     "lingua": "italiano",
-    "informazioni_utili": "Le serate, i locali, gli orari, i prezzi e i biglietti rimasti sono SOLO quelli scritti nella lista delle serate. Per prenotare si scrive su WhatsApp."
+    "informazioni_utili": "Le serate, i locali, gli orari, i prezzi, i biglietti rimasti e il guardaroba (solo in alcune serate) sono SOLO quelli scritti nella lista delle serate."
   },
-  "eta_minima": 18,
+  "eta": {
+    "minima": 14,
+    "massima": 18
+  },
   "domande_frequenti": {
-    "Dress code": "",
-    "Documento d'identità": "",
-    "Fino a che ora si entra in lista": "",
-    "Guardaroba": "",
-    "Gruppi solo di ragazzi": "",
-    "Tavoli e bottiglie": "",
+    "Documento d'identità": "Non serve il documento",
+    "Dress code": "Niente jeans strappati, niente borselli e niente cappelli",
+    "Gruppi": "Nessuna regola particolare per i gruppi",
+    "Consumazione": "Il prezzo del biglietto non comprende la consumazione",
+    "Pagamento": "Si paga prima della serata, in contanti",
+    "Guardaroba": "C'è solo in alcune serate (è indicato nella lista delle serate) e di solito costa 5€",
     "Come arrivare / parcheggio": "",
-    "Si può pagare all'ingresso": ""
+    "Compleanni": "",
+    "Diventare promoter": ""
   },
   "prenotazioni": {
     "frase_prenotazione": "Se vuoi confermare la tua prenotazione scrivi a questo numero:",
     "messaggio_precompilato": "Ciao! Ti scrivo tramite Zyro",
-    "chiedi_codice_promoter": true
+    "chiedi_codice_promoter": true,
+    "frase_tavolo": "Per il tavolo scrivi direttamente a questo numero:"
   },
   "storie": {
     "modalita": "misto",
@@ -38,7 +43,7 @@
     "colore_2": "#FF288C",
     "accento": "#FFE63C",
     "soglia_ultimi_biglietti": 20,
-    "invito": "RISPONDI PER ENTRARE IN LISTA",
+    "invito": "RISPONDI PER PRENOTARE",
     "messaggio_risposta": ""
   },
   "messaggi": {

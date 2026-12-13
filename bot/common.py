@@ -176,9 +176,9 @@ def link_whatsapp(dettagli=""):
 def blocco_faq():
     faq = CONFIG.get("domande_frequenti", {})
     righe = [f"- {d}: {r}" for d, r in faq.items() if str(r).strip()]
-    eta = CONFIG.get("eta_minima")
-    if eta:
-        righe.insert(0, f"- Età minima per entrare: {eta} anni")
+    eta = CONFIG.get("eta", {})
+    if eta.get("minima") and eta.get("massima"):
+        righe.insert(0, f"- Età: le serate sono per ragazzi dai {eta['minima']} ai {eta['massima']} anni")
     return "\n".join(righe) if righe else "(nessuna)"
 
 
@@ -194,9 +194,17 @@ def contesto_pagina(canale="commenti"):
                           "lo aggiunge il sistema in automatico. Tu NON scrivere mai link o numeri di telefono")
     else:
         come_prenotare = "digli di scriverci in DM (messaggio privato) per prenotare"
-    eta = CONFIG.get("eta_minima")
-    regola_eta = (f"- Le serate sono per chi ha almeno {eta} anni. Se qualcuno dice o fa capire di avere meno di "
-                  f"{eta} anni, non aiutarlo a prenotare: spiegagli con gentilezza che non può entrare.\n") if eta else ""
+    eta = CONFIG.get("eta", {})
+    regola_eta = ""
+    if eta.get("minima") and eta.get("massima"):
+        regola_eta = (f"- Le serate sono SOLO per ragazzi dai {eta['minima']} ai {eta['massima']} anni. Se qualcuno dice o fa "
+                      f"capire di avere meno di {eta['minima']} anni o più di {eta['massima']}, non aiutarlo a prenotare "
+                      "e spiegagli con gentilezza che non può partecipare.\n"
+                      "- Stai parlando con ragazzi minorenni: linguaggio pulito, nessun riferimento ad alcol, fumo, "
+                      "droghe o contenuti per adulti, niente flirt o complimenti sull'aspetto fisico. Non chiedere mai "
+                      "foto, indirizzi, numeri di telefono, scuola o altri dati personali: per prenotare basta il nome. "
+                      "Se un ragazzo scrive di essere in pericolo, di stare male o di avere un problema serio, non "
+                      "rispondere tu: lascia la chat allo staff.\n")
     return (
         f"Gestisci la pagina Instagram \"{p['nome']}\".\n"
         f"Di cosa si tratta: {p['descrizione']}\n"
@@ -210,7 +218,7 @@ def contesto_pagina(canale="commenti"):
         "- Usa SOLO le informazioni scritte qui. Non inventare mai serate, locali, prezzi, orari, "
         "liste, sconti, regole d'ingresso o altri dettagli. Se non sai una cosa, dillo e di' che te lo "
         "confermano al momento della prenotazione.\n"
-        "- Tu NON prenoti, NON vendi, NON confermi e NON riservi mai biglietti, tavoli o posti in lista. "
+        "- Tu NON prenoti, NON vendi, NON confermi e NON riservi mai biglietti, tavoli o posti. "
         "La prenotazione finale la fa sempre lo staff.\n"
         "- Non dire mai che un biglietto è disponibile se la serata è SOLD OUT o ha 0 biglietti: "
         "in quel caso dillo e proponi le altre serate con posti.\n"

@@ -3,4 +3,4 @@ Escono alle 12:00, 18:00 e 21:00, in ordine alfabetico: chiamale 001_..., 002_..
 
 Messaggio per chi risponde alla storia (facoltativo): un file .txt con lo stesso nome.
 Esempio: 001_sabato.jpg + 001_sabato.txt con dentro:
-Ciao {nome}! Sabato si spacca 🔥 Vuoi entrare in lista? Dimmi quanti siete
+Ciao {nome}! Sabato si spacca 🔥 Vuoi prenotare? Dimmi quanti siete
