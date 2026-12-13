@@ -117,6 +117,8 @@ def sposta(foto, note_file, destinazione):
 
 
 def avviso_coda(tipo, rimasti):
+    if tipo == "storia" and CONFIG.get("storie", {}).get("modalita", "foto") != "foto":
+        return  # senza foto il bot crea le grafiche da solo
     soglia = CONFIG.get("avviso_coda_sotto", 3)
     if rimasti >= soglia:
         return
@@ -154,6 +156,73 @@ def segna_fascia(fascia):
     salva_stato("fasce_storie.json", (fatte + [fascia])[-60:])
 
 
+def tipo_grafica(fascia):
+    orari = CONFIG["storie"]["orari"]
+    if fascia and isinstance(orari, dict):
+        return orari.get(fascia.split()[-1], "focus")
+    return "focus"
+
+
+def pubblica_grafica(fascia):
+    """Crea la grafica da serate.txt, la carica nel repository e la pubblica come storia."""
+    import subprocess
+    import grafiche
+    tipo_g = tipo_grafica(fascia)
+    img, descrizione = grafiche.crea(tipo_g, seme=int(datetime.now().timestamp()) // 3600)
+    if img is None:
+        print(f"Nessuna grafica creata: {descrizione}.")
+        segnala_una_volta("serate_vuote", "Nessuna storia pubblicata: serate.txt è vuoto",
+                          "Non ci sono serate future in `serate.txt`, quindi il bot non ha potuto creare la storia. "
+                          "Aggiungi le prossime serate oppure carica delle foto in `contenuti/storie`.")
+        return
+    cartella = ROOT / "contenuti" / "generate"
+    cartella.mkdir(parents=True, exist_ok=True)
+    for vecchio in cartella.glob("*.jpg"):  # tiene il repository leggero
+        if (datetime.now().timestamp() - vecchio.stat().st_mtime) > 14 * 86400:
+            vecchio.unlink()
+    adesso = ora_locale()
+    file = cartella / f"{adesso:%Y-%m-%d_%H%M}_{tipo_g}.jpg"
+    img.save(file, "JPEG", quality=92)
+    print(f"Grafica creata ({tipo_g}): {descrizione}")
+    if PROVA:
+        print(f"[PROVA] Grafica salvata in {file.relative_to(ROOT)} ma non pubblicata.")
+        return
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if not repo:
+        sys.exit("La pubblicazione delle grafiche funziona solo dentro GitHub Actions.")
+    # Instagram deve poter scaricare l'immagine: prima la carico nel repository
+    subprocess.run(["bash", str(ROOT / "bot" / "salva.sh"), "Grafica storia"], check=True, cwd=ROOT)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True, cwd=ROOT).stdout.strip()
+    url = f"https://raw.githubusercontent.com/{repo}/{sha}/{urllib.parse.quote(file.relative_to(ROOT).as_posix())}"
+    ig_id, _ = ig_account()
+    try:
+        media_id = pubblica_su_instagram(ig_id, url, "storia", "")
+    except RuntimeError as e:
+        segnala("Storia automatica non pubblicata", f"Errore: {e}")
+        return
+    print(f"Pubblicato! id {media_id}")
+    if fascia:
+        segna_fascia(fascia)
+    registro = leggi_stato("pubblicati.json", [])
+    voce = {"data": oggi(), "ora": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "tipo": "storia", "file": file.name, "id": media_id, "descrizione": descrizione}
+    messaggio = CONFIG.get("grafiche", {}).get("messaggio_risposta", "").strip()
+    if messaggio:
+        voce["messaggio"] = messaggio
+    registro.append(voce)
+    salva_stato("pubblicati.json", registro[-500:])
+
+
+def segnala_una_volta(chiave, titolo, testo):
+    avvisi = leggi_stato("avvisi.json", {})
+    if avvisi.get(chiave) == oggi():
+        return
+    segnala(titolo, testo)
+    if not PROVA:
+        avvisi[chiave] = oggi()
+        salva_stato("avvisi.json", avvisi)
+
+
 def main():
     controlla_config()
     tipo = sys.argv[1] if len(sys.argv) > 1 else "storia"
@@ -171,6 +240,10 @@ def main():
     cartella = ROOT / "contenuti" / ("post" if tipo == "post" else "storie")
     cartella.mkdir(parents=True, exist_ok=True)
     coda = sorted(f for f in cartella.iterdir() if f.is_file() and f.suffix.lower() in ESTENSIONI)
+    modalita = CONFIG.get("storie", {}).get("modalita", "foto")
+    if tipo == "storia" and (modalita == "automatiche" or (modalita == "misto" and not coda)):
+        pubblica_grafica(fascia)
+        return
     if not coda:
         print(f"Niente in coda in {cartella.relative_to(ROOT)}.")
         avviso_coda(tipo, 0)

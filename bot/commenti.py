@@ -8,7 +8,7 @@ Alla prima esecuzione segna come "già visti" i commenti esistenti, senza rispon
 import json
 from datetime import datetime, timedelta, timezone
 
-from common import (CONFIG, PROVA, claude, contesto_pagina, controlla_config, ig_account, ig_get,
+from common import (CONFIG, PROVA, aggiungi_statistica, claude, contesto_pagina, controlla_config, ig_account, ig_get,
                     ig_post, leggi_stato, salva_stato, segnala)
 
 ISTRUZIONI = """Ti arriva un commento lasciato sotto un post della pagina. Decidi cosa fare e rispondi
@@ -95,12 +95,15 @@ def main():
                     print(f"[PROVA] A @{autore} («{c.get('text', '')}») risponderei: {testo}")
                 else:
                     ig_post(f"{c['id']}/replies", message=testo)
+                    aggiungi_statistica("statistiche_commenti.json", "risposte")
                     print(f"Risposto a @{autore}: {testo}")
             elif azione == "segnala":
+                aggiungi_statistica("statistiche_commenti.json", "segnalati")
                 segnala(f"Commento da controllare di @{autore}",
                         f"Post: {post.get('permalink', '')}\n\n> {c.get('text', '')}\n\n"
                         "Rispondi tu dall'app Instagram, poi chiudi questa segnalazione.")
             else:
+                aggiungi_statistica("statistiche_commenti.json", "ignorati")
                 print(f"Ignorato commento di @{autore}: {c.get('text', '')[:80]}")
             segna(c["id"])
         except Exception as e:  # un commento problematico non deve bloccare gli altri

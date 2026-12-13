@@ -1,7 +1,8 @@
 """Risponde ai messaggi privati (DM) su Instagram.
 
 - Risponde a tutte le domande usando le informazioni di config.json e serate.txt.
-- Non prenota mai: per prenotare manda il link WhatsApp (secret WHATSAPP_NUMERO).
+- Non prenota mai: raccoglie serata, persone, nome (e codice promoter) e poi manda il link
+  WhatsApp con il messaggio già scritto (secret WHATSAPP_NUMERO).
 - A chi risponde a una storia manda prima il messaggio scritto per quella storia
   (file .txt con lo stesso nome della foto), ma solo se negli ultimi N giorni
   la pagina non gli ha già scritto.
@@ -13,8 +14,10 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 
-from common import (CONFIG, PROVA, claude, contesto_pagina, controlla_config, data_ig, ig_account,
-                    ig_get, ig_post_json, leggi_stato, salva_stato)
+from common import (CONFIG, PROVA, aggiungi_statistica, claude, contesto_pagina, controlla_config, data_ig,
+                    ig_account, ig_get, ig_post_json, leggi_stato, link_whatsapp, salva_stato)
+
+STAT = "statistiche_messaggi.json"
 
 FINESTRA = timedelta(hours=23, minutes=30)  # un po' meno di 24 ore, per sicurezza
 
@@ -22,15 +25,77 @@ ISTRUZIONI_DM = """Stai rispondendo in chat privata (DM di Instagram) a un ragaz
 Ti arriva la conversazione recente. Rispondi all'ultimo messaggio (o agli ultimi messaggi) del cliente.
 
 Rispondi SOLO con un oggetto JSON, senza altro testo:
-{"azione": "rispondi" oppure "lascia" oppure "niente", "risposta": "testo"}
+{"azione": "rispondi" | "prenota" | "lascia" | "niente",
+ "risposta": "testo",
+ "prenotazione": {"serata": "", "persone": "", "nome": "", "codice_promoter": ""},
+ "non_so": ""}
 
 - "rispondi": quasi sempre. Messaggio breve come in chat (1-3 frasi), naturale, niente elenchi lunghi.
-- "lascia": la chat la gestisce una persona dello staff: reclami, problemi avuti a una serata,
-  sicurezza, malori, risse, oggetti smarriti, situazioni delicate, insulti, o se il cliente chiede
-  esplicitamente di parlare con una persona. In questo caso non rispondere.
+- Quando il cliente vuole prenotare, PRIMA raccogli questi dati, chiedendone al massimo due per volta:
+  1) quale serata (deve essere nella lista e con posti disponibili),
+  2) quante persone,
+  3) a che nome.
+  CODICE_PROMOTER
+- "prenota": solo quando hai serata, persone e nome. In "risposta" scrivi un breve riepilogo
+  (es. "Perfetto! Sabato ZYRO NIGHT, 4 persone a nome Marco 🔥"). NON scrivere link o numeri:
+  il link per confermare lo aggiunge il sistema. Compila "prenotazione" con i dati raccolti
+  (nome della serata scritto come nella lista).
+- "lascia": la chat la gestisce lo staff: reclami, problemi avuti a una serata, sicurezza, malori,
+  risse, oggetti smarriti, situazioni delicate, insulti, o se il cliente chiede di parlare con una persona.
+  In questo caso non rispondere.
 - "niente": il cliente ha mandato solo una reazione, un'emoji, un "ok"/"grazie" che non richiede risposta,
   oppure hai già risposto a tutto.
+- "non_so": se il cliente fa una domanda a cui non puoi rispondere perché l'informazione non c'è,
+  scrivi qui l'argomento in 2-4 parole (es. "parcheggio", "tavoli e bottiglie"), senza dati personali.
+  Altrimenti lascialo vuoto.
 Per "lascia" e "niente" lascia "risposta" vuota."""
+
+
+def istruzioni_dm():
+    promoter = CONFIG.get("promoter", {})
+    if promoter and CONFIG["prenotazioni"].get("chiedi_codice_promoter", True):
+        codici = ", ".join(promoter)
+        riga = ("4) se lo ha, il codice del promoter che lo ha invitato (codici validi: " + codici +
+                "). Chiedilo una sola volta insieme agli altri dati; se non ce l'ha va benissimo lo stesso.")
+    elif promoter:
+        riga = ("Se il cliente scrive un codice promoter tra questi: " + ", ".join(promoter) +
+                ", mettilo in codice_promoter.")
+    else:
+        riga = "Lascia codice_promoter vuoto."
+    return ISTRUZIONI_DM.replace("CODICE_PROMOTER", riga)
+
+
+def trova_serata(nome):
+    """Cerca la serata nella lista (per controllare che non sia sold out)."""
+    try:
+        import grafiche
+        serate = grafiche.leggi()
+    except Exception:
+        return None
+    nome = (nome or "").strip().lower()
+    if not nome:
+        return None
+    for s in serate:
+        if s.nome.lower() in nome or nome in s.nome.lower():
+            return s
+    return None
+
+
+def testo_prenotazione(dati):
+    """Riepilogo da mettere nel messaggio WhatsApp già scritto, e il codice promoter valido (o "")."""
+    pr = dati.get("prenotazione") or {}
+    promoter = {k.upper(): k for k in CONFIG.get("promoter", {})}
+    codice = promoter.get(str(pr.get("codice_promoter", "")).strip().upper(), "")
+    pezzi = []
+    if pr.get("serata"):
+        pezzi.append(f"Serata: {pr['serata']}")
+    if pr.get("persone"):
+        pezzi.append(f"Persone: {pr['persone']}")
+    if pr.get("nome"):
+        pezzi.append(f"Nome: {pr['nome']}")
+    if codice:
+        pezzi.append(f"Codice: {codice}")
+    return " · ".join(pezzi), codice
 
 
 def anonimo(valore):
@@ -78,12 +143,12 @@ def decidi_risposta(storico, nota_extra=""):
     contenuto = "Conversazione recente, dalla più vecchia alla più nuova:\n" + "\n".join(righe)
     if nota_extra:
         contenuto += "\n\n" + nota_extra
-    risposta = claude(contesto_pagina("messaggi") + "\n\n" + ISTRUZIONI_DM, contenuto, max_tokens=400)
+    risposta = claude(contesto_pagina("messaggi") + "\n\n" + istruzioni_dm(), contenuto, max_tokens=500)
     try:
         dati = json.loads(risposta[risposta.index("{"): risposta.rindex("}") + 1])
     except ValueError:
         return {"azione": "lascia", "risposta": ""}
-    if dati.get("azione") not in ("rispondi", "lascia", "niente"):
+    if dati.get("azione") not in ("rispondi", "prenota", "lascia", "niente"):
         dati["azione"] = "lascia"
     return dati
 
@@ -196,19 +261,50 @@ def main():
             if not precedenti or ora - max(precedenti) >= timedelta(days=giorni):
                 if invia(uid, storia["messaggio"].replace("{nome}", ultimo.get("from", {}).get("username", ""))):
                     ultima_storia[anonimo(uid)] = ora.isoformat(timespec="seconds")
+                    aggiungi_statistica(STAT, "messaggi_storia")
                     print(f"Mandato il messaggio della storia {storia['file']}.")
                     nota = (f"La pagina ha appena mandato al cliente questo messaggio automatico: "
                             f"\"{storia['messaggio']}\". Se il cliente non ha chiesto nient'altro, scegli \"niente\".")
 
+        if storia and storia.get("descrizione"):
+            nota = (nota + "\n" if nota else "") + f"Il cliente sta rispondendo a una storia della pagina con: {storia['descrizione']}."
         try:
             decisione = decidi_risposta(storico, nota)
         except RuntimeError as e:
             print(f"Errore di Claude: {e}")
             continue
-        if decisione["azione"] == "rispondi" and (decisione.get("risposta") or "").strip():
-            if invia(uid, decisione["risposta"].strip()):
+        aggiungi_statistica(STAT, "chat_gestite")
+        if decisione.get("non_so"):
+            aggiungi_statistica(STAT, "domande_senza_risposta", str(decisione["non_so"]).strip().lower())
+        risposta = (decisione.get("risposta") or "").strip()
+        if decisione["azione"] == "prenota":
+            dettagli, codice = testo_prenotazione(decisione)
+            serata = trova_serata((decisione.get("prenotazione") or {}).get("serata"))
+            link = link_whatsapp(dettagli)
+            if serata and serata.sold_out:
+                # controllo di sicurezza: la lista dice SOLD OUT, quindi niente link
+                risposta = (f"Mi dispiace, {serata.nome} è sold out 😔 Vuoi che ti dica le altre serate "
+                            "con posti disponibili?")
+                aggiungi_statistica(STAT, "richieste_sold_out", serata.nome)
+            elif link:
+                frase = CONFIG["prenotazioni"].get("frase_prenotazione",
+                                                   "Se vuoi confermare la tua prenotazione scrivi a questo numero:")
+                risposta = f"{risposta}\n\n{frase} {link}".strip()
+                aggiungi_statistica(STAT, "link_mandati")
+                aggiungi_statistica(STAT, "link_per_serata", (serata.nome if serata else
+                                    (decisione.get("prenotazione") or {}).get("serata", "?")))
+                if codice:
+                    aggiungi_statistica(STAT, "link_per_promoter", codice)
+            else:
+                print("Manca il secret WHATSAPP_NUMERO: non posso mandare il link di prenotazione.")
+            if invia(uid, risposta):
+                print("Dati raccolti: mandato il link per confermare la prenotazione.")
+        elif decisione["azione"] == "rispondi" and risposta:
+            if invia(uid, risposta):
+                aggiungi_statistica(STAT, "risposte")
                 print("Risposta mandata.")
         elif decisione["azione"] == "lascia":
+            aggiungi_statistica(STAT, "chat_lasciate_allo_staff")
             print("Chat lasciata a te (la trovi tra i messaggi non letti su Instagram).")
 
     if not inizializzato:

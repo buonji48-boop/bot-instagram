@@ -7,16 +7,39 @@
     "lingua": "italiano",
     "informazioni_utili": "Le serate, i locali, gli orari, i prezzi e i biglietti rimasti sono SOLO quelli scritti nella lista delle serate. Per prenotare si scrive su WhatsApp."
   },
+  "eta_minima": 18,
+  "domande_frequenti": {
+    "Dress code": "",
+    "Documento d'identità": "",
+    "Fino a che ora si entra in lista": "",
+    "Guardaroba": "",
+    "Gruppi solo di ragazzi": "",
+    "Tavoli e bottiglie": "",
+    "Come arrivare / parcheggio": "",
+    "Si può pagare all'ingresso": ""
+  },
   "prenotazioni": {
     "frase_prenotazione": "Se vuoi confermare la tua prenotazione scrivi a questo numero:",
-    "messaggio_precompilato": "Ciao! Ti scrivo tramite Zyro"
+    "messaggio_precompilato": "Ciao! Ti scrivo tramite Zyro",
+    "chiedi_codice_promoter": true
   },
   "storie": {
-    "orari": [
-      "12:00",
-      "18:00",
-      "21:00"
-    ]
+    "modalita": "misto",
+    "orari": {
+      "12:00": "settimana",
+      "18:00": "focus",
+      "21:00": "ultimi"
+    }
+  },
+  "grafiche": {
+    "nome": "ZYRO",
+    "sottotitolo": "EVENTI · ROMA",
+    "colore_1": "#9628FF",
+    "colore_2": "#FF288C",
+    "accento": "#FFE63C",
+    "soglia_ultimi_biglietti": 20,
+    "invito": "RISPONDI PER ENTRARE IN LISTA",
+    "messaggio_risposta": ""
   },
   "messaggi": {
     "giorni_tra_messaggi": 5,
@@ -38,5 +61,7 @@
   "fuso_orario": "Europe/Rome",
   "modello_claude": "claude-sonnet-5-5",
   "versione_api_instagram": "v26.0",
-  "url_base_media": ""
+  "url_base_media": "",
+  "promoter": {},
+  "foglio_google_csv": ""
 }

@@ -107,40 +107,96 @@ def ora_locale():
     return datetime.now(ZoneInfo(CONFIG.get("fuso_orario", "Europe/Rome")))
 
 
+_CACHE_SERATE = None
+
+
+def _serate_da_foglio(url):
+    """Legge il foglio Google pubblicato come CSV e lo trasforma nelle stesse righe di serate.txt.
+    Colonne (con intestazione): Data | Serata | Locale | Orario | Biglietti | Prezzo | Note"""
+    import csv
+    import io
+    req = urllib.request.Request(url, headers={"User-Agent": "bot-zyro"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        testo = r.read().decode("utf-8-sig")
+    righe = list(csv.reader(io.StringIO(testo)))
+    risultato = []
+    for r in righe[1:]:
+        r = [c.strip() for c in r] + [""] * 7
+        data, nome, locale, orario, biglietti, prezzo, note = r[:7]
+        if not data or not nome:
+            continue
+        b = biglietti.upper()
+        if "SOLD" in b or "ESAURIT" in b or b == "0":
+            stato_b = "SOLD OUT"
+        elif biglietti:
+            stato_b = f"Biglietti rimasti: {biglietti}"
+        else:
+            stato_b = ""
+        pezzi = [data, nome, locale, orario, stato_b, prezzo, note]
+        risultato.append(" | ".join(x for x in pezzi if x))
+    return risultato
+
+
 def leggi_serate():
-    """Righe attive di serate.txt (quelle che non iniziano con #)."""
+    """Righe attive delle serate: dal foglio Google se configurato, altrimenti da serate.txt."""
+    global _CACHE_SERATE
+    if _CACHE_SERATE is not None:
+        return _CACHE_SERATE
+    url = CONFIG.get("foglio_google_csv", "").strip()
+    if url:
+        try:
+            _CACHE_SERATE = _serate_da_foglio(url)
+            return _CACHE_SERATE
+        except Exception as e:  # se il foglio non risponde, uso serate.txt
+            print(f"Foglio Google non leggibile ({e}): uso serate.txt")
     p = ROOT / "serate.txt"
-    if not p.exists():
-        return []
-    righe = [r.strip() for r in p.read_text(encoding="utf-8").splitlines()]
-    return [r for r in righe if r and not r.startswith("#")]
+    righe = [r.strip() for r in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
+    _CACHE_SERATE = [r for r in righe if r and not r.startswith("#")]
+    return _CACHE_SERATE
 
 
-def link_whatsapp():
+def numero_whatsapp():
     numero = "".join(c for c in os.environ.get("WHATSAPP_NUMERO", "") if c.isdigit())
-    if not numero:
-        return ""
     if len(numero) == 10:  # numero italiano senza prefisso
         numero = "39" + numero
+    return numero
+
+
+def link_whatsapp(dettagli=""):
+    """Link wa.me con il messaggio già scritto (più i dettagli della prenotazione, se ci sono)."""
+    numero = numero_whatsapp()
+    if not numero:
+        return ""
     testo = CONFIG["prenotazioni"].get("messaggio_precompilato", "Ciao! Ti scrivo tramite Zyro")
+    if dettagli:
+        testo = f"{testo}. {dettagli}"
     return f"https://wa.me/{numero}?text={urllib.parse.quote(testo)}"
+
+
+def blocco_faq():
+    faq = CONFIG.get("domande_frequenti", {})
+    righe = [f"- {d}: {r}" for d, r in faq.items() if str(r).strip()]
+    eta = CONFIG.get("eta_minima")
+    if eta:
+        righe.insert(0, f"- Età minima per entrare: {eta} anni")
+    return "\n".join(righe) if righe else "(nessuna)"
 
 
 def contesto_pagina(canale="commenti"):
     p = CONFIG["pagina"]
-    pr = CONFIG["prenotazioni"]
     adesso = ora_locale()
     oggi_txt = f"{GIORNI[adesso.weekday()]} {adesso.day} {MESI[adesso.month - 1]} {adesso.year}, ore {adesso:%H:%M}"
     serate = leggi_serate()
     elenco = "\n".join(f"- {s}" for s in serate) if serate else (
         "(nessuna serata in programma al momento: di' che le prossime date escono a breve)")
-    link = link_whatsapp()
-    if canale == "messaggi" and link:
-        frase = pr.get("frase_prenotazione", "Se vuoi confermare la tua prenotazione scrivi a questo numero:")
-        come_prenotare = (f"scrivi ESATTAMENTE questa frase seguita dal link, su una riga a parte: "
-                          f"\"{frase} {link}\". Non nominare mai persone per nome")
+    if canale == "messaggi":
+        come_prenotare = ("raccogli i dati e usa l'azione \"prenota\" (vedi sotto): il link per confermare "
+                          "lo aggiunge il sistema in automatico. Tu NON scrivere mai link o numeri di telefono")
     else:
         come_prenotare = "digli di scriverci in DM (messaggio privato) per prenotare"
+    eta = CONFIG.get("eta_minima")
+    regola_eta = (f"- Le serate sono per chi ha almeno {eta} anni. Se qualcuno dice o fa capire di avere meno di "
+                  f"{eta} anni, non aiutarlo a prenotare: spiegagli con gentilezza che non può entrare.\n") if eta else ""
     return (
         f"Gestisci la pagina Instagram \"{p['nome']}\".\n"
         f"Di cosa si tratta: {p['descrizione']}\n"
@@ -148,16 +204,44 @@ def contesto_pagina(canale="commenti"):
         f"Scrivi sempre e solo in {p.get('lingua', 'italiano')}.\n"
         f"Oggi è {oggi_txt} (ora di Roma). Ignora le serate con data già passata.\n\n"
         f"SERATE IN PROGRAMMA E BIGLIETTI DISPONIBILI (aggiornati in tempo reale):\n{elenco}\n\n"
+        f"DOMANDE FREQUENTI (risposte ufficiali):\n{blocco_faq()}\n\n"
         f"Altre informazioni: {p['informazioni_utili']}\n\n"
         "REGOLE IMPORTANTI:\n"
         "- Usa SOLO le informazioni scritte qui. Non inventare mai serate, locali, prezzi, orari, "
-        "liste, sconti o altri dettagli. Se non sai una cosa, dillo e invita a chiedere al momento della prenotazione.\n"
+        "liste, sconti, regole d'ingresso o altri dettagli. Se non sai una cosa, dillo e di' che te lo "
+        "confermano al momento della prenotazione.\n"
         "- Tu NON prenoti, NON vendi, NON confermi e NON riservi mai biglietti, tavoli o posti in lista. "
-        "La prenotazione finale la fa sempre una persona dello staff.\n"
+        "La prenotazione finale la fa sempre lo staff.\n"
         "- Non dire mai che un biglietto è disponibile se la serata è SOLD OUT o ha 0 biglietti: "
         "in quel caso dillo e proponi le altre serate con posti.\n"
-        f"- Quando qualcuno vuole prenotare o comprare per una serata con posti disponibili, {come_prenotare}."
+        "- Non nominare mai persone dello staff per nome: parla sempre di \"staff\".\n"
+        + regola_eta +
+        f"- Quando qualcuno vuole prenotare per una serata con posti disponibili, {come_prenotare}."
     )
+
+
+# ---------- Statistiche anonime (per il riepilogo settimanale) ----------
+
+def settimana_corrente():
+    anno, sett, _ = ora_locale().isocalendar()
+    return f"{anno}-W{sett:02d}"
+
+
+def aggiungi_statistica(file, chiave, sotto=None, n=1):
+    """Conta un evento nella settimana corrente. Ogni workflow usa il suo file, così non si scontrano."""
+    if PROVA:
+        return
+    dati = leggi_stato(file, {})
+    sett = dati.setdefault(settimana_corrente(), {})
+    if sotto is None:
+        sett[chiave] = sett.get(chiave, 0) + n
+    else:
+        gruppo = sett.setdefault(chiave, {})
+        sotto = str(sotto)[:60]
+        gruppo[sotto] = gruppo.get(sotto, 0) + n
+    for vecchia in sorted(dati)[:-12]:  # tiene le ultime 12 settimane
+        del dati[vecchia]
+    salva_stato(file, dati)
 
 
 # ---------- Stato (salvato nel repository) ----------

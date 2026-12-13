@@ -4,31 +4,60 @@ Il bot gira gratis su GitHub Actions e fa tutto da solo:
 
 | Cosa | Quando | Come |
 |---|---|---|
-| **Storie** | ogni giorno alle **12:00, 18:00, 21:00** | pubblica la prima foto in coda in `contenuti/storie` |
-| **Messaggi privati** | ogni 15 minuti | risponde alle domande sulle serate usando `serate.txt`. Per prenotare manda il tuo link WhatsApp con il messaggio "Ciao! Ti scrivo tramite Zyro" già scritto. **Non prenota e non conferma mai niente**: la prenotazione finale la fai tu |
-| **Risposte alle storie** | ogni 15 minuti | a chi risponde a una storia manda il messaggio che hai scritto per quella storia (se negli ultimi 5 giorni non gli avete già scritto) |
-| **Commenti** | ogni 30 minuti | risponde ai commenti e per prenotare invita a scrivere in DM. Reclami e situazioni delicate te li segnala via email |
+| **Storie** | ogni giorno alle **12:00, 18:00, 21:00** | se hai caricato foto in `contenuti/storie` usa quelle, altrimenti **crea da solo la grafica** dalle serate: programma della settimana (12), serata in evidenza (18), ultimi biglietti (21) |
+| **Messaggi privati** | ogni 15 minuti | risponde alle domande, raccoglie **serata, persone, nome e codice promoter** e poi manda il link WhatsApp per confermare. **Non prenota mai**: la conferma la fa lo staff |
+| **Risposte alle storie** | ogni 15 minuti | a chi risponde a una storia manda il messaggio di quella storia (se negli ultimi 5 giorni non gli avete già scritto) |
+| **Commenti** | ogni 30 minuti | risponde e per prenotare invita a scrivere in DM. Reclami e casi delicati ti arrivano via email |
+| **Riepilogo** | ogni lunedì mattina | email con chat gestite, link mandati, serate più richieste, promoter, domande senza risposta |
 
 Ogni 15 giorni rinnova da solo il token di Instagram.
 
 ---
 
-## Le 2 cose che fai tu
+## I primi giorni: modalità prova
+Per 2-3 giorni avvia a mano **Actions → Rispondi ai messaggi → Run workflow** con "Modalità prova" spuntato. Nei risultati leggi cosa risponderebbe, senza mandare niente. Se il tono non ti convince, chiedi a Claude di sistemarlo.
+⚠️ I log di un repository pubblico li può aprire chiunque abbia il link. Il bot non ci scrive nomi né messaggi dei clienti, ma le sue risposte di prova sì.
 
-### 1. Aggiornare le serate e i biglietti → `serate.txt`
-Dall'app GitHub o dal browser: apri il repository → `serate.txt` → icona matita → modifica → **Commit changes**.
-Una riga per serata, per esempio:
-```
-Sab 20 dicembre | ZYRO NIGHT | Nome Locale, Testaccio | dalle 23:30 | Biglietti rimasti: 40 | 15€ con drink
-Ven 26 dicembre | XMAS PARTY | Nome Locale, Parioli | dalle 23:30 | SOLD OUT
-```
-Il bot lo rilegge **ogni 15 minuti**. Quando i biglietti stanno per finire, scrivi SOLD OUT con un po' di anticipo: così nessuno riceve il link per una serata piena.
+---
 
-### 2. Caricare le storie → `contenuti/storie`
-- Foto `.jpg` verticali (1080x1920). Escono in ordine alfabetico: chiamale `001_...`, `002_...`.
-- Servono **3 storie al giorno**, cioè 21 a settimana. Quando ne restano meno di 3 ti arriva una email. Se la cartella è vuota, il bot salta quella storia.
-- Messaggio per chi risponde alla storia (facoltativo): un `.txt` con lo stesso nome, per esempio `001_sabato.jpg` + `001_sabato.txt` con dentro `Ciao {nome}! Sabato si spacca 🔥 Vuoi entrare in lista? Dimmi quanti siete`. `{nome}` diventa il nome utente.
-- Nella storia metti un invito a rispondere, per esempio "Rispondi a questa storia per entrare in lista 🔥".
+## Cosa aggiorni tu
+
+### 1. Serate e biglietti
+**Opzione A, `serate.txt`:** dall'app GitHub apri `serate.txt` → matita → modifica → **Commit changes**. Una riga per serata:
+```
+Sab 20 dicembre | ZYRO NIGHT | Piper Club, Salario | dalle 23:30 | Biglietti rimasti: 40 | 15€ con drink
+Ven 26 dicembre | XMAS PARTY | Room 26, EUR | dalle 23:30 | SOLD OUT
+```
+
+**Opzione B, foglio Google** (comoda se i biglietti li aggiornano più persone):
+1. Crea un foglio Google con queste colonne nella prima riga: `Data | Serata | Locale | Orario | Biglietti | Prezzo | Note`
+   - Data: es. `Sab 20 dicembre`
+   - Biglietti: il numero rimasto, oppure `SOLD OUT`
+2. **File → Condividi → Pubblica sul web**, scegli il foglio e il formato **CSV (.csv)**, poi **Pubblica** e copia il link.
+3. Incolla il link in `config.json` → `"foglio_google_csv": "..."`.
+
+Se il foglio non risponde, il bot usa `serate.txt` come riserva.
+⚠️ Il foglio pubblicato è visibile a chi ha il link: mettici solo le informazioni delle serate.
+
+In entrambi i casi il bot rilegge le serate **ogni 15 minuti**. Quando i posti stanno per finire, scrivi SOLD OUT con un po' di anticipo. Anche se il bot si confonde, una serata segnata SOLD OUT non riceve mai il link di prenotazione: c'è un controllo nel codice.
+
+### 2. Domande frequenti → `config.json` → `domande_frequenti`
+Riempi le risposte: dress code, documento, fino a che ora si entra in lista, guardaroba, gruppi, tavoli, parcheggio, pagamento. Le risposte lasciate vuote vengono ignorate.
+`eta_minima` (ora 18): a chi dice di essere più giovane il bot non manda il link.
+Ogni lunedì il riepilogo ti dice quali domande sono rimaste senza risposta: aggiungile qui.
+
+### 3. Codici promoter → `config.json` → `promoter`
+```json
+"promoter": { "ZYRO-MARCO": "Marco", "ZYRO-GIULIA": "Giulia" }
+```
+Ogni promoter mette il suo codice nelle storie e nei suoi profili. Il bot lo chiede quando raccoglie i dati e lo aggiunge al messaggio WhatsApp, così sai chi ti ha portato la prenotazione. Il riepilogo del lunedì ti mostra le prenotazioni per promoter.
+Se non vuoi che il bot chieda il codice: `"chiedi_codice_promoter": false`. Lo riconosce comunque se il cliente lo scrive da solo.
+⚠️ Il repository è pubblico, quindi i codici e i nomi scritti qui si vedono.
+
+### 4. Storie
+- **Automatiche:** non devi fare niente. Bastano le serate aggiornate. Colori, scritte e soglia "ultimi biglietti" si cambiano in `config.json` → `grafiche`. Per usare il vostro logo, carica `contenuti/brand/logo.png` (PNG con sfondo trasparente).
+- **Foto tue:** caricale in `contenuti/storie` (`.jpg` verticali 1080x1920, nominate `001_...`, `002_...`). Hanno la precedenza sulle grafiche automatiche. Accanto puoi mettere un `.txt` con lo stesso nome con il messaggio per chi risponde alla storia (`{nome}` diventa il nome utente).
+- `config.json` → `storie` → `modalita`: `misto` (foto se ci sono, altrimenti grafiche), `automatiche` (solo grafiche) oppure `foto` (solo foto).
 
 ---
 
@@ -45,41 +74,33 @@ Il bot lo rilegge **ogni 15 minuti**. Quando i biglietti stanno per finire, scri
 4. Permessi: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments`, `instagram_business_manage_messages`.
 5. **Generate token** e copialo: è il tuo `IG_ACCESS_TOKEN`.
 
-Dato che il bot gestisce solo il tuo account, non serve la revisione di Meta. I menu di Meta cambiano spesso: se qualcosa non corrisponde, chiedi a Claude con uno screenshot.
-
 ### C. Chiave di Claude
 **console.anthropic.com** → API Keys → **Create Key**: è il tuo `ANTHROPIC_API_KEY`. In Billing aggiungi un po' di credito.
 
 ### D. Token GitHub (per il rinnovo automatico del token Instagram)
-GitHub → foto profilo → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
-Repository: solo `bot-instagram`. Permissions: **Secrets → Read and write**. Copialo: è il tuo `GH_PAT`.
+GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
+Repository: solo `bot-instagram`. Permissions: **Secrets → Read and write**. È il tuo `GH_PAT`.
 
-### E. Inserisci i 4 Secrets
+### E. I 4 Secrets
 Repository → **Settings → Secrets and variables → Actions → New repository secret**:
 - `IG_ACCESS_TOKEN`
 - `ANTHROPIC_API_KEY`
 - `GH_PAT`
-- `WHATSAPP_NUMERO`: il tuo numero, per esempio `3331234567`. Sta nei Secrets e non nei file, così nel repository pubblico non lo vede nessuno.
+- `WHATSAPP_NUMERO`: solo le cifre, es. `3331234567`
 
 Poi vai in **Settings → Actions → General → Workflow permissions** e scegli **Read and write permissions**.
 
 ### F. Meta Business Suite
 Disattiva le risposte automatiche ai messaggi, sennò si sovrappongono a quelle del bot.
 
-### G. Prova
-In **Actions** apri ogni workflow → **Run workflow** con "Modalità prova" spuntato:
-- **Rispondi ai messaggi** e **Rispondi ai commenti**: la prima volta segnano come già visto tutto quello che c'è, dalla seconda mostrano cosa risponderebbero senza mandare niente.
-- **Pubblica storia**: mostra quale foto pubblicherebbe.
-
-Se va tutto bene, il bot parte da solo agli orari previsti.
+### G. Prova e accensione
+In **Actions** avvia ogni workflow con "Modalità prova". La prima volta "Rispondi ai messaggi" e "Rispondi ai commenti" segnano come già visto tutto quello che c'è. Poi il bot parte da solo.
 
 ---
 
 ## Da sapere
-- **Se rispondi tu a mano** in una chat, il bot non scrive in quella chat per 12 ore (`pausa_ore_se_rispondi_tu` in `config.json`).
-- **Chat delicate** (reclami, problemi a una serata, sicurezza, chi chiede di parlare con una persona): il bot non risponde e le lascia a te. Le trovi tra i messaggi non letti su Instagram.
+- **Se rispondi tu a mano** in una chat, il bot non scrive in quella chat per 12 ore.
+- **Chat delicate** (reclami, sicurezza, chi chiede di parlare con una persona): il bot non risponde e le lascia a te tra i messaggi non letti.
 - Instagram permette di rispondere solo entro **24 ore** dall'ultimo messaggio della persona, e non permette di scrivere per primi.
-- Il bot risponde entro circa 15 minuti (a volte GitHub ritarda un po').
-- Il repository è pubblico: il bot non salva e non scrive nei log nomi o testi dei messaggi privati. Ma non mettere dati privati in `serate.txt` o `config.json`.
+- Il repository è pubblico: il bot non salva e non scrive nei log nomi o testi dei messaggi privati, e le statistiche sono solo numeri. Non mettere dati privati in `serate.txt` o `config.json`.
 - **Fermare il bot:** Actions → scegli il workflow → `···` → **Disable workflow**.
-- **Cambiare gli orari delle storie:** `config.json` → `storie` → `orari`. Se aggiungi orari diversi da 12, 18 e 21, chiedi a Claude di aggiornare anche il file `.github/workflows/pubblica-storie.yml`.
