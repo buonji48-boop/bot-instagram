@@ -1,10 +1,27 @@
 {
   "pagina": {
-    "nome": "SCRIVI QUI il nome della pagina",
-    "descrizione": "SCRIVI QUI di cosa parla la pagina e cosa fai o vendi, in 2-3 frasi.",
-    "tono": "Amichevole e diretto, dai del tu, un pizzico di ironia.",
+    "nome": "Zyro",
+    "account_instagram": "zyro_event",
+    "descrizione": "Zyro è una grande struttura di promoter che organizza e promuove serate ed eventi in tutta Roma.",
+    "tono": "Amichevole, da ragazzo romano: diretto, informale, dai sempre del tu, qualche emoji (🔥🎉🍾) ma senza esagerare. Mai volgare, mai troppo formale.",
     "lingua": "italiano",
-    "informazioni_utili": "SCRIVI QUI orari, dove si compra, prezzi, contatti, prossimi eventi. Il bot usa SOLO queste informazioni per rispondere: tienile aggiornate."
+    "informazioni_utili": "Le serate, i locali, gli orari, i prezzi e i biglietti rimasti sono SOLO quelli scritti nella lista delle serate. Per prenotare si scrive su WhatsApp."
+  },
+  "prenotazioni": {
+    "referente": "Alessio",
+    "messaggio_precompilato": "Ciao! Ti scrivo tramite Zyro"
+  },
+  "storie": {
+    "orari": [
+      "12:00",
+      "18:00",
+      "21:00"
+    ]
+  },
+  "messaggi": {
+    "giorni_tra_messaggi": 5,
+    "pausa_ore_se_rispondi_tu": 12,
+    "max_conversazioni_per_giro": 30
   },
   "commenti": {
     "giorni_indietro": 7,
@@ -12,16 +29,13 @@
     "max_risposte_per_giro": 15,
     "menziona_utente": true,
     "argomenti_da_segnalare": [
-      "ordini e prezzi all'ingrosso",
-      "collaborazioni",
-      "reclami"
+      "reclami o problemi avuti a una serata",
+      "sicurezza, risse, malori, oggetti smarriti",
+      "proposte da locali, aziende o brand"
     ]
   },
-  "messaggi": {
-    "giorni_tra_messaggi": 5,
-    "solo_risposte_alle_storie": true
-  },
   "avviso_coda_sotto": 3,
+  "fuso_orario": "Europe/Rome",
   "modello_claude": "claude-sonnet-5-5",
   "versione_api_instagram": "v26.0",
   "url_base_media": ""

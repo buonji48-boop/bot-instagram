@@ -97,15 +97,65 @@ def claude(sistema, contenuto, max_tokens=700):
     return "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text").strip()
 
 
-def contesto_pagina():
+GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
+        "settembre", "ottobre", "novembre", "dicembre"]
+
+
+def ora_locale():
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo(CONFIG.get("fuso_orario", "Europe/Rome")))
+
+
+def leggi_serate():
+    """Righe attive di serate.txt (quelle che non iniziano con #)."""
+    p = ROOT / "serate.txt"
+    if not p.exists():
+        return []
+    righe = [r.strip() for r in p.read_text(encoding="utf-8").splitlines()]
+    return [r for r in righe if r and not r.startswith("#")]
+
+
+def link_whatsapp():
+    numero = "".join(c for c in os.environ.get("WHATSAPP_NUMERO", "") if c.isdigit())
+    if not numero:
+        return ""
+    if len(numero) == 10:  # numero italiano senza prefisso
+        numero = "39" + numero
+    testo = CONFIG["prenotazioni"].get("messaggio_precompilato", "Ciao! Ti scrivo tramite Zyro")
+    return f"https://wa.me/{numero}?text={urllib.parse.quote(testo)}"
+
+
+def contesto_pagina(canale="commenti"):
     p = CONFIG["pagina"]
+    pr = CONFIG["prenotazioni"]
+    adesso = ora_locale()
+    oggi_txt = f"{GIORNI[adesso.weekday()]} {adesso.day} {MESI[adesso.month - 1]} {adesso.year}, ore {adesso:%H:%M}"
+    serate = leggi_serate()
+    elenco = "\n".join(f"- {s}" for s in serate) if serate else (
+        "(nessuna serata in programma al momento: di' che le prossime date escono a breve)")
+    link = link_whatsapp()
+    if canale == "messaggi" and link:
+        come_prenotare = (f"manda questo link WhatsApp e digli di scrivere a {pr['referente']} "
+                          f"dicendo che viene da {p['nome']}: {link}")
+    else:
+        come_prenotare = "digli di scriverci in DM (messaggio privato) per prenotare"
     return (
         f"Gestisci la pagina Instagram \"{p['nome']}\".\n"
         f"Di cosa si tratta: {p['descrizione']}\n"
         f"Tono di voce: {p['tono']}\n"
-        f"Informazioni utili (usa SOLO queste; non inventare mai prezzi, date, orari, indirizzi "
-        f"o altri dettagli che non sono scritti qui): {p['informazioni_utili']}\n"
-        f"Scrivi sempre in {p.get('lingua', 'italiano')}."
+        f"Scrivi sempre e solo in {p.get('lingua', 'italiano')}.\n"
+        f"Oggi è {oggi_txt} (ora di Roma). Ignora le serate con data già passata.\n\n"
+        f"SERATE IN PROGRAMMA E BIGLIETTI DISPONIBILI (aggiornati in tempo reale):\n{elenco}\n\n"
+        f"Altre informazioni: {p['informazioni_utili']}\n\n"
+        "REGOLE IMPORTANTI:\n"
+        "- Usa SOLO le informazioni scritte qui. Non inventare mai serate, locali, prezzi, orari, "
+        "liste, sconti o altri dettagli. Se non sai una cosa, dillo e invita a chiedere al momento della prenotazione.\n"
+        "- Tu NON prenoti, NON vendi, NON confermi e NON riservi mai biglietti, tavoli o posti in lista. "
+        "La prenotazione finale la fa sempre una persona dello staff.\n"
+        "- Non dire mai che un biglietto è disponibile se la serata è SOLD OUT o ha 0 biglietti: "
+        "in quel caso dillo e proponi le altre serate con posti.\n"
+        f"- Quando qualcuno vuole prenotare o comprare per una serata con posti disponibili, {come_prenotare}."
     )
 
 

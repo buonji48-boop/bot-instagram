@@ -2,12 +2,14 @@ name: Pubblica storia
 
 on:
   schedule:
-    # Ogni giorno alle 11:00 UTC = 12:00 in Italia d'inverno, 13:00 d'estate
-    - cron: "0 11 * * *"
+    # Storie alle 12:00, 18:00 e 21:00 ora di Roma (orari in config.json → storie → orari).
+    # GitHub usa l'ora UTC: queste righe coprono sia l'ora solare sia l'ora legale,
+    # e lo script pubblica solo quando è davvero l'orario giusto.
+    - cron: "2,32 10,11,16,17,19,20 * * *"
   workflow_dispatch:
     inputs:
       prova:
-        description: "Modalità prova: NON pubblica"
+        description: "Modalità prova: NON pubblica (se togli la spunta pubblica subito la prossima storia)"
         type: boolean
         default: true
 
@@ -35,6 +37,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROVA: ${{ inputs.prova && '1' || '' }}
+          FORZA: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: python bot/pubblica.py storia
       - name: Salva lo stato
         if: ${{ always() && !inputs.prova }}

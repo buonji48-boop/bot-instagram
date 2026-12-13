@@ -1,0 +1,11 @@
+# SERATE ZYRO — aggiorna questo file quando cambiano le serate o i biglietti rimasti.
+# Il bot lo rilegge ogni 15 minuti.
+#
+# Una riga per serata, con i pezzi separati da |
+# Al posto del numero di biglietti puoi scrivere SOLD OUT.
+# Le righe che iniziano con # vengono ignorate: togli il # per attivare una serata.
+# Quando una serata è passata puoi cancellarla (il bot comunque ignora le date passate).
+#
+# ESEMPI (cancella il # e cambia i dati):
+# Ven 19 dicembre | NOME SERATA | NOME LOCALE, zona | dalle 23:30 | Biglietti rimasti: 50 | 15€ con drink | dress code elegante
+# Sab 20 dicembre | NOME SERATA | NOME LOCALE, zona | dalle 23:30 | SOLD OUT

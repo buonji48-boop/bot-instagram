@@ -16,7 +16,7 @@ import time
 import urllib.parse
 from datetime import date, datetime, timezone
 
-from common import (CONFIG, PROVA, ROOT, claude, contesto_pagina, controlla_config, ig_account,
+from common import (CONFIG, PROVA, ROOT, claude, contesto_pagina, controlla_config, ig_account, ora_locale,
                     ig_get, ig_post, leggi_stato, oggi, salva_stato, segnala)
 
 ESTENSIONI = (".jpg", ".jpeg")
@@ -132,11 +132,41 @@ def avviso_coda(tipo, rimasti):
         salva_stato("avvisi.json", avvisi)
 
 
+def fascia_oraria_da_fare():
+    """Restituisce la fascia (es. '2026-12-13 18:00') se è ora di pubblicare, altrimenti None.
+    Pubblica se sono passati al massimo 90 minuti dall'orario e quella fascia non è già stata fatta
+    (GitHub a volte avvia i lavori programmati con qualche minuto di ritardo)."""
+    adesso = ora_locale()
+    fatte = leggi_stato("fasce_storie.json", [])
+    for orario in sorted(CONFIG["storie"]["orari"], reverse=True):
+        h, m = (int(x) for x in orario.split(":"))
+        inizio = adesso.replace(hour=h, minute=m, second=0, microsecond=0)
+        if inizio <= adesso:
+            fascia = f"{adesso.date().isoformat()} {orario}"
+            if (adesso - inizio).total_seconds() <= 90 * 60 and fascia not in fatte:
+                return fascia
+            return None
+    return None
+
+
+def segna_fascia(fascia):
+    fatte = leggi_stato("fasce_storie.json", [])
+    salva_stato("fasce_storie.json", (fatte + [fascia])[-60:])
+
+
 def main():
     controlla_config()
     tipo = sys.argv[1] if len(sys.argv) > 1 else "storia"
     if tipo not in ("post", "storia"):
         sys.exit("Uso: python bot/pubblica.py post|storia")
+
+    fascia = None
+    if tipo == "storia" and os.environ.get("FORZA", "") != "1":
+        fascia = fascia_oraria_da_fare()
+        if not fascia:
+            print("Non è uno degli orari delle storie (o la storia di questa fascia è già uscita).")
+            return
+        print(f"Fascia oraria: {fascia}")
 
     cartella = ROOT / "contenuti" / ("post" if tipo == "post" else "storie")
     cartella.mkdir(parents=True, exist_ok=True)
@@ -184,6 +214,8 @@ def main():
         return
 
     print(f"Pubblicato! id {media_id}")
+    if fascia:
+        segna_fascia(fascia)
     sposta(foto, note_file, "pubblicati")
     registro = leggi_stato("pubblicati.json", [])
     voce = {"data": oggi(), "ora": datetime.now(timezone.utc).isoformat(timespec="seconds"),

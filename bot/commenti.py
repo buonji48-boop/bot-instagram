@@ -18,8 +18,9 @@ SOLO con un oggetto JSON, senza altro testo:
 - "rispondi": domande semplici, complimenti, saluti, commenti positivi. Risposta breve (massimo
   2 frasi), cordiale, nel tono della pagina, al massimo una emoji. Se per rispondere serve
   un'informazione che NON è nelle informazioni utili, scegli "segnala".
-- "segnala": lamentele, critiche, problemi con un prodotto, ordini, richieste private, domande a cui
-  non sai rispondere con certezza, argomenti delicati, e questi argomenti: ARGOMENTI.
+- "segnala": lamentele, critiche, problemi avuti a una serata, domande a cui non sai rispondere
+  con certezza, argomenti delicati, e questi argomenti: ARGOMENTI.
+- Per prenotazioni, liste, tavoli e biglietti: rispondi tu, ma invita sempre a scrivere in DM.
 - "ignora": spam, pubblicità di altri account, link sospetti, commenti offensivi o senza senso.
 
 Per "segnala" e "ignora" lascia "risposta" vuota."""

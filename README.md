@@ -1,88 +1,85 @@
-# Bot Instagram
+# Bot Instagram di Zyro (zyro_event)
 
-Il bot gira gratis su GitHub Actions e fa tre cose da solo:
+Il bot gira gratis su GitHub Actions e fa tutto da solo:
 
 | Cosa | Quando | Come |
 |---|---|---|
-| **Storie** | ogni giorno alle 12 | prende la prima foto in `contenuti/storie` e la pubblica |
-| **Messaggi** | ogni 15 minuti | a chi **risponde a una storia** manda il messaggio privato che hai scritto tu per quella storia. Se gli avete già scritto negli ultimi 5 giorni, non gli riscrive |
-| **Commenti** | ogni 30 minuti | risponde da solo alle domande semplici e ai complimenti. Lamentele, ordini e domande difficili te le segnala con una email (Issue su GitHub) |
+| **Storie** | ogni giorno alle **12:00, 18:00, 21:00** | pubblica la prima foto in coda in `contenuti/storie` |
+| **Messaggi privati** | ogni 15 minuti | risponde alle domande sulle serate usando `serate.txt`. Per prenotare manda il tuo link WhatsApp con il messaggio "Ciao! Ti scrivo tramite Zyro" già scritto. **Non prenota e non conferma mai niente**: la prenotazione finale la fai tu |
+| **Risposte alle storie** | ogni 15 minuti | a chi risponde a una storia manda il messaggio che hai scritto per quella storia (se negli ultimi 5 giorni non gli avete già scritto) |
+| **Commenti** | ogni 30 minuti | risponde ai commenti e per prenotare invita a scrivere in DM. Reclami e situazioni delicate te li segnala via email |
 
-In più, ogni 15 giorni rinnova da solo il token di Instagram.
-
-**Il tuo unico lavoro:** caricare le foto delle storie nella cartella, ognuna con il suo messaggio. Quando la coda sta per finire ti arriva una email.
+Ogni 15 giorni rinnova da solo il token di Instagram.
 
 ---
 
-## Configurazione (circa 30-40 minuti, una volta sola)
+## Le 2 cose che fai tu
 
-### 1. Account Instagram "Azienda"
-Il tipo di account deve essere **Azienda**, perché con l'API solo gli account business possono pubblicare storie.
-Nell'app: Impostazioni → Tipo di account e strumenti.
+### 1. Aggiornare le serate e i biglietti → `serate.txt`
+Dall'app GitHub o dal browser: apri il repository → `serate.txt` → icona matita → modifica → **Commit changes**.
+Una riga per serata, per esempio:
+```
+Sab 20 dicembre | ZYRO NIGHT | Nome Locale, Testaccio | dalle 23:30 | Biglietti rimasti: 40 | 15€ con drink
+Ven 26 dicembre | XMAS PARTY | Nome Locale, Parioli | dalle 23:30 | SOLD OUT
+```
+Il bot lo rilegge **ogni 15 minuti**. Quando i biglietti stanno per finire, scrivi SOLD OUT con un po' di anticipo: così nessuno riceve il link per una serata piena.
 
-### 2. Crea il repository su GitHub
-1. Vai su github.com → **New repository** → nome `bot-instagram`.
-2. Mettilo **Public**. Serve perché Instagram deve poter scaricare le foto da un link pubblico. Le chiavi restano comunque segrete (sono nei Secrets, non nei file). Le foto tanto finiscono su Instagram.
-3. Carica tutti i file di questa cartella: **Add file → Upload files** e trascina tutto.
-   ⚠️ La cartella `.github` è nascosta. Su Mac premi `Cmd + Shift + .` nel Finder per vederla, su Windows attiva "Elementi nascosti". Se non riesci a caricarla, crea i file a mano con **Add file → Create new file**, scrivendo come nome `.github/workflows/commenti.yml` e incollando il contenuto (e così per gli altri 3 file: `messaggi.yml`, `pubblica-storie.yml`, `rinnova-token.yml`).
+### 2. Caricare le storie → `contenuti/storie`
+- Foto `.jpg` verticali (1080x1920). Escono in ordine alfabetico: chiamale `001_...`, `002_...`.
+- Servono **3 storie al giorno**, cioè 21 a settimana. Quando ne restano meno di 3 ti arriva una email. Se la cartella è vuota, il bot salta quella storia.
+- Messaggio per chi risponde alla storia (facoltativo): un `.txt` con lo stesso nome, per esempio `001_sabato.jpg` + `001_sabato.txt` con dentro `Ciao {nome}! Sabato si spacca 🔥 Vuoi entrare in lista? Dimmi quanti siete`. `{nome}` diventa il nome utente.
+- Nella storia metti un invito a rispondere, per esempio "Rispondi a questa storia per entrare in lista 🔥".
 
-### 3. App su Meta for Developers (il token di Instagram)
-1. Vai su **developers.facebook.com** → My Apps → **Create App** (tipo *Business*).
-2. Aggiungi il prodotto **Instagram** e scegli **API setup with Instagram login**.
-3. Nella sezione "Generate access tokens" clicca **Add account** e accedi con il tuo account Instagram.
-4. Concedi i permessi: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments`, `instagram_business_manage_messages`.
-5. Clicca **Generate token** e copialo. È il tuo `IG_ACCESS_TOKEN`.
+---
 
-Poi, nell'app Instagram: Impostazioni → **Messaggi e risposte alle storie** → **Strumenti collegati** → attiva **Consenti l'accesso ai messaggi**. Senza questo il bot non vede i messaggi.
+## Configurazione (una volta sola)
 
-Dato che il bot gestisce solo il tuo account, **non serve la revisione di Meta**.
-(I nomi dei menu di Meta cambiano spesso: se qualcosa non corrisponde, chiedi a Claude con uno screenshot.)
+### A. Account Instagram
+1. Il tipo di account deve essere **Azienda** (Impostazioni → Tipo di account e strumenti).
+2. Impostazioni → **Messaggi e risposte alle storie** → **Strumenti collegati** → attiva **Consenti l'accesso ai messaggi**.
 
-### 4. Chiave di Claude
-1. Vai su **console.anthropic.com** → API Keys → **Create Key** e copiala. È il tuo `ANTHROPIC_API_KEY`.
-2. In Billing aggiungi un po' di credito. Il costo dipende da quanto lo usi, ma per una pagina piccola è molto basso.
+### B. App su Meta for Developers (dal computer)
+1. **developers.facebook.com** → My Apps → **Create App** (tipo *Business*).
+2. Aggiungi il prodotto **Instagram** → **API setup with Instagram login**.
+3. In "Generate access tokens" clicca **Add account** e accedi con zyro_event.
+4. Permessi: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments`, `instagram_business_manage_messages`.
+5. **Generate token** e copialo: è il tuo `IG_ACCESS_TOKEN`.
 
-### 5. Token GitHub (per rinnovare il token Instagram da solo)
-1. GitHub → foto profilo → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
-2. Repository access: solo `bot-instagram`. Permissions: **Secrets → Read and write**.
-3. Scadenza: la più lunga possibile, e mettiti un promemoria per rinnovarlo. Copialo: è il tuo `GH_PAT`.
+Dato che il bot gestisce solo il tuo account, non serve la revisione di Meta. I menu di Meta cambiano spesso: se qualcosa non corrisponde, chiedi a Claude con uno screenshot.
 
-### 6. Inserisci le chiavi nel repository
-Repository → **Settings → Secrets and variables → Actions → New repository secret**. Crea questi 3:
+### C. Chiave di Claude
+**console.anthropic.com** → API Keys → **Create Key**: è il tuo `ANTHROPIC_API_KEY`. In Billing aggiungi un po' di credito.
+
+### D. Token GitHub (per il rinnovo automatico del token Instagram)
+GitHub → foto profilo → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
+Repository: solo `bot-instagram`. Permissions: **Secrets → Read and write**. Copialo: è il tuo `GH_PAT`.
+
+### E. Inserisci i 4 Secrets
+Repository → **Settings → Secrets and variables → Actions → New repository secret**:
 - `IG_ACCESS_TOKEN`
 - `ANTHROPIC_API_KEY`
 - `GH_PAT`
+- `WHATSAPP_NUMERO`: il tuo numero, per esempio `3331234567`. Sta nei Secrets e non nei file, così nel repository pubblico non lo vede nessuno.
 
 Poi vai in **Settings → Actions → General → Workflow permissions** e scegli **Read and write permissions**.
 
-### 7. Compila `config.json`
-Aprilo su GitHub (icona matita) e riempi tutti i campi "SCRIVI QUI". Il più importante è **informazioni_utili**, perché il bot risponde ai commenti usando solo quelle e non inventa prezzi, orari o date.
+### F. Meta Business Suite
+Disattiva le risposte automatiche ai messaggi, sennò si sovrappongono a quelle del bot.
 
-### 8. Prova senza pubblicare niente
-1. Carica 1-2 foto in `contenuti/storie`.
-2. Vai su **Actions → Pubblica storia → Run workflow**, lascia spuntato "Modalità prova" e avvia. Nel risultato vedi quale foto avrebbe pubblicato.
-3. Fai lo stesso con **Rispondi ai commenti** e con **Messaggi alle risposte delle storie**. La prima esecuzione segna come già visti i commenti e i messaggi vecchi, dalla seconda vedi cosa farebbe.
-4. In Meta Business Suite **disattiva le risposte automatiche ai messaggi**, sennò chi risponde alla storia riceve due messaggi.
+### G. Prova
+In **Actions** apri ogni workflow → **Run workflow** con "Modalità prova" spuntato:
+- **Rispondi ai messaggi** e **Rispondi ai commenti**: la prima volta segnano come già visto tutto quello che c'è, dalla seconda mostrano cosa risponderebbero senza mandare niente.
+- **Pubblica storia**: mostra quale foto pubblicherebbe.
 
-### 9. Accendilo
-Fatto: da qui in poi parte da solo agli orari previsti. Per una pubblicazione immediata: Run workflow con "Modalità prova" **non** spuntato.
+Se va tutto bene, il bot parte da solo agli orari previsti.
 
 ---
 
-## Uso quotidiano
-- **Aggiungere storie:** carica dei `.jpg` verticali (1080x1920) in `contenuti/storie` (Add file → Upload files). L'ordine è alfabetico: chiamali `01_...`, `02_...`.
-- **Messaggio della storia:** accanto alla foto metti un `.txt` con lo stesso nome (es. `01_sconto.jpg` + `01_sconto.txt`). Dentro scrivi il messaggio da mandare a chi risponde a quella storia. Puoi usare `{nome}` per il nome utente, per esempio: `Ciao {nome}! Ecco il codice sconto: BIRRA10`. Massimo circa 1000 caratteri. Se non metti il `.txt`, a chi risponde a quella storia non viene mandato niente.
-- **Nella storia metti un invito**, per esempio "Rispondi a questa storia per lo sconto 🍺". Il bot scrive solo a chi risponde.
-- **Rispondere a nuove domande:** se ti chiedono spesso qualcosa che il bot non sa, aggiungilo in `informazioni_utili` dentro `config.json`.
-- **Segnalazioni:** ti arrivano via email da GitHub (tab **Issues**). Rispondi tu dall'app Instagram e poi chiudi la segnalazione.
-- **Cambiare gli orari:** modifica le righe `cron` nei file dentro `.github/workflows` (gli orari sono in UTC, cioè 1 ora indietro rispetto all'Italia d'inverno e 2 d'estate).
+## Da sapere
+- **Se rispondi tu a mano** in una chat, il bot non scrive in quella chat per 12 ore (`pausa_ore_se_rispondi_tu` in `config.json`).
+- **Chat delicate** (reclami, problemi a una serata, sicurezza, chi chiede di parlare con una persona): il bot non risponde e le lascia a te. Le trovi tra i messaggi non letti su Instagram.
+- Instagram permette di rispondere solo entro **24 ore** dall'ultimo messaggio della persona, e non permette di scrivere per primi.
+- Il bot risponde entro circa 15 minuti (a volte GitHub ritarda un po').
+- Il repository è pubblico: il bot non salva e non scrive nei log nomi o testi dei messaggi privati. Ma non mettere dati privati in `serate.txt` o `config.json`.
 - **Fermare il bot:** Actions → scegli il workflow → `···` → **Disable workflow**.
-
-## Limiti da sapere
-- Le foto devono essere **JPG**, massimo 8 MB. Le foto non valide finiscono in `contenuti/errori` e ti arriva un avviso.
-- Le risposte ai commenti arrivano entro circa 30 minuti, non all'istante.
-- Instagram non dice chi ha **guardato** una storia, e non permette di scrivere per primi. Per questo il bot scrive solo a chi **risponde** alla storia, ed entro 24 ore dalla risposta.
-- Gli altri messaggi privati (quelli che non sono risposte alle storie) non li tocca: rispondi tu.
-- Il bot conta anche i messaggi che scrivi tu a mano: se hai scritto a qualcuno negli ultimi 5 giorni, il bot non gli riscrive. Puoi cambiare i giorni in `config.json` → `giorni_tra_messaggi`.
-- Il repository è pubblico: per questo il bot non salva né stampa nei log i nomi di chi ti scrive.
-- Se un workflow programmato non parte per 60 giorni, GitHub lo può disattivare. Il bot fa commit spesso, quindi di solito non succede.
+- **Cambiare gli orari delle storie:** `config.json` → `storie` → `orari`. Se aggiungi orari diversi da 12, 18 e 21, chiedi a Claude di aggiornare anche il file `.github/workflows/pubblica-storie.yml`.
