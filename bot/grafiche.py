@@ -5,15 +5,15 @@ Tre tipi, uno per fascia oraria:
 - "focus":     la prossima serata con biglietti in evidenza (fascia delle 18)
 - "ultimi":    ultimi biglietti / stasera / domani (fascia delle 21)
 
-Logo: se esiste contenuti/brand/logo.png viene usato al posto della scritta.
+Stile neon come il logo Zyro: blu a sinistra, rosso a destra, anello, scie e scintille.
+Logo: contenuti/brand/logo.png (le parti nere diventano trasparenti).
 Colori e scritte: config.json → grafiche.
 """
-import random
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 from common import CONFIG, ROOT, leggi_serate, ora_locale
 
@@ -48,9 +48,8 @@ def cfg():
     return {
         "nome": g.get("nome", "ZYRO"),
         "sottotitolo": g.get("sottotitolo", "EVENTI · ROMA"),
-        "c1": _colore(g.get("colore_1", "#9628FF")),
-        "c2": _colore(g.get("colore_2", "#FF288C")),
-        "accento": _colore(g.get("accento", "#FFE63C")),
+        "c1": _colore(g.get("colore_1", "#1E6EFF")),
+        "c2": _colore(g.get("colore_2", "#FF1E50")),
         "soglia_ultimi": g.get("soglia_ultimi_biglietti", 20),
         "invito": g.get("invito", "RISPONDI PER PRENOTARE"),
     }
@@ -122,41 +121,188 @@ def adatta(d, testo, crea_font, size, larghezza_max):
     return crea_font(size)
 
 
-def sfondo(c1, c2, seme):
-    random.seed(seme)
-    img = Image.new("RGB", (W, H), (8, 6, 14))
-    luce = Image.new("RGB", (W // 4, H // 4), (0, 0, 0))
-    d = ImageDraw.Draw(luce)
-    for colore in (c1, c2, c1):
-        x, y, r = random.randint(20, 250), random.randint(30, 450), random.randint(70, 130)
-        d.ellipse((x - r, y - r, x + r, y + r), fill=colore)
-    luce = luce.filter(ImageFilter.GaussianBlur(70)).resize((W, H))
-    img = Image.blend(img, luce, 0.55)
-    grana = Image.effect_noise((W // 2, H // 2), 40).resize((W, H)).convert("RGB")
-    return Image.blend(img, grana, 0.06)
+# ---------- stile neon (blu a sinistra, rosso a destra, come il logo Zyro) ----------
+
+def _np():
+    import numpy as np
+    return np
 
 
-def centrato(d, y, testo, f, colore=(255, 255, 255)):
-    d.text(((W - d.textlength(testo, font=f)) / 2, y), testo, font=f, fill=colore)
+def _cv():
+    import cv2
+    return cv2
 
 
-def pillola(d, y, testo, f, bg, fg=(10, 10, 10)):
-    w = d.textlength(testo, font=f)
-    x0 = (W - w) / 2 - 40
-    d.rounded_rectangle((x0, y, x0 + w + 80, y + f.size + 44), radius=60, fill=bg)
-    d.text((x0 + 40, y + 16), testo, font=f, fill=fg)
+def gradiente(c):
+    """Colore per ogni colonna: blu a sinistra → rosso a destra (array W x 3)."""
+    np = _np()
+    t = np.linspace(0, 1, W, dtype=np.float32)[:, None]
+    t = np.clip((t - 0.2) / 0.6, 0, 1)
+    return np.array(c["c1"], np.float32) * (1 - t) + np.array(c["c2"], np.float32) * t
 
 
-def testata(img, d, c):
-    logo = ROOT / "contenuti" / "brand" / "logo.png"
-    if logo.exists():
-        with Image.open(logo) as lg:
+def _sfoca(m, raggio):
+    """Sfocatura veloce: lavora a metà o a un quarto della risoluzione."""
+    cv2 = _cv()
+    f = 4 if raggio > 20 else 2
+    piccola = cv2.resize(m, (W // f, H // f), interpolation=cv2.INTER_AREA)
+    piccola = cv2.GaussianBlur(piccola, (0, 0), max(raggio / f, 0.6))
+    return cv2.resize(piccola, (W, H), interpolation=cv2.INTER_LINEAR)
+
+
+class Tela:
+    def __init__(self, c, seme):
+        self.c = c
+        self.grad = gradiente(c)
+        self.a = sfondo_neon(c, self.grad, seme)
+
+    def _colore(self, colore):
+        np = _np()
+        if colore == "gradiente":
+            return self.grad[None, :, :]
+        return np.array(colore, np.float32)[None, None, :]
+
+    def maschera(self, disegna, skew=0.0, y_centro=H / 2):
+        np = _np()
+        m = Image.new("L", (W, H), 0)
+        disegna(ImageDraw.Draw(m))
+        if skew:
+            m = m.transform((W, H), Image.AFFINE, (1, skew, -skew * y_centro, 0, 1, 0), resample=Image.BICUBIC)
+        return np.asarray(m, np.float32) / 255.0
+
+    def bagliore(self, m, colore, forza=1.0):
+        col = self._colore(colore)
+        for raggio, peso in ((5, 0.8), (18, 0.65), (55, 0.45)):
+            self.a += _sfoca(m, raggio)[..., None] * col * peso * forza
+
+    def riempi(self, m, colore=(255, 255, 255), opacita=1.0):
+        col = self._colore(colore)
+        k = m[..., None] * opacita
+        self.a = self.a * (1 - k) + col * k
+
+    def scurisci(self, m, quanto=0.7):
+        self.a *= 1 - m[..., None] * quanto
+
+    def testo(self, y, testo, f, colore=(255, 255, 255), glow="gradiente", skew=0.0, forza=1.0, x=None):
+        dummy = ImageDraw.Draw(Image.new("L", (1, 1)))
+        if x is None:
+            x = (W - dummy.textlength(testo, font=f)) / 2
+        m = self.maschera(lambda d: d.text((x, y), testo, font=f, fill=255), skew, y + f.size * 0.6)
+        if glow:
+            self.bagliore(m, glow, forza)
+        self.riempi(m, colore)
+        if colore == (255, 255, 255):  # effetto metallo: leggera sfumatura fredda in basso
+            np = _np()
+            ys = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+            self.a -= (m[..., None] * np.clip((ys * H - y) / max(f.size * 1.2, 1), 0, 1) * 40)
+
+    def riquadro(self, box, raggio=34, colore="gradiente", fondo=0.72, spessore=4, forza=0.7):
+        pieno = self.maschera(lambda d: d.rounded_rectangle(box, radius=raggio, fill=255))
+        self.scurisci(pieno, fondo)
+        bordo = self.maschera(lambda d: d.rounded_rectangle(box, radius=raggio, outline=255, width=spessore))
+        self.bagliore(bordo, colore, forza)
+        self.riempi(bordo, colore)
+
+    def pillola(self, y, testo, f, colore="gradiente", x_centro=W / 2, testo_colore=(255, 255, 255)):
+        dummy = ImageDraw.Draw(Image.new("L", (1, 1)))
+        w = dummy.textlength(testo, font=f)
+        x0 = x_centro - w / 2 - 44
+        box = (x0, y, x0 + w + 88, y + f.size + 46)
+        self.riquadro(box, raggio=(f.size + 46) // 2, colore=colore, fondo=0.6, spessore=5, forza=0.9)
+        self.testo(y + 17, testo, f, testo_colore, glow=None, x=x0 + 44)
+
+    def logo(self, y, larghezza=820, altezza_max=300):
+        np = _np()
+        p = ROOT / "contenuti" / "brand" / "logo.png"
+        if not p.exists():
+            self.testo(y, self.c["nome"], anton(140), skew=0.2, forza=1.2)
+            return
+        with Image.open(p) as lg:
             lg = lg.convert("RGBA")
-            lg.thumbnail((420, 220))
-            img.paste(lg, ((W - lg.width) // 2, 250), lg)
-    else:
-        centrato(d, 250, c["nome"], anton(110))
-        centrato(d, 395, c["sottotitolo"], dm(34, 600), (220, 220, 230))
+            lg.thumbnail((larghezza, altezza_max), Image.LANCZOS)
+            x0 = (W - lg.width) // 2
+            arr = np.asarray(lg, np.float32)
+        al = arr[..., 3:4] / 255.0
+        zona = self.a[y:y + arr.shape[0], x0:x0 + arr.shape[1]]
+        # fusione "schermo": il nero del logo sparisce, le luci si sommano allo sfondo
+        zona[:] = 255 - (255 - zona) * (255 - arr[..., :3] * al) / 255
+
+    def immagine(self):
+        np = _np()
+        return Image.fromarray(np.clip(self.a, 0, 255).astype(np.uint8), "RGB")
+
+
+def sfondo_neon(c, grad, seme):
+    np, cv2 = _np(), _cv()
+    rng = np.random.default_rng(seme)
+    q = 4
+    w, h = W // q, H // q
+    xs = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    ys = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    blu, rosso = np.array(c["c1"], np.float32), np.array(c["c2"], np.float32)
+    a = np.zeros((h, w, 3), np.float32) + np.array([3, 3, 8], np.float32)
+
+    # aloni di luce ai lati
+    for col, cx in ((blu, -0.05), (rosso, 1.05)):
+        for _ in range(2):
+            cy = rng.uniform(0.2, 0.8)
+            r = rng.uniform(0.35, 0.55)
+            d2 = ((xs - cx) / r) ** 2 + ((ys - cy) / (r * 0.56)) ** 2
+            a += np.exp(-d2 * 2.2)[..., None] * col * rng.uniform(0.18, 0.28)
+
+    # fumo colorato, più denso ai lati
+    fumo = np.zeros((h, w), np.float32)
+    for scala, peso in ((40, 0.6), (14, 0.3), (5, 0.15)):
+        n = cv2.GaussianBlur(rng.random((h, w), dtype=np.float32), (0, 0), scala)
+        n = (n - n.mean()) / (n.std() + 1e-6)
+        fumo += n * peso
+    fumo = np.clip(fumo * 0.55, 0, None) ** 2
+    lati = np.clip(np.abs(xs - 0.5) * 2, 0, 1) ** 1.4
+    g4 = cv2.resize(grad[None, :, :], (w, 1))[0]
+    a += (fumo * lati)[..., None] * g4[None, :, :] * 0.5
+
+    a = cv2.resize(a, (W, H), interpolation=cv2.INTER_LINEAR)
+
+    # anello al neon
+    cx, cy, r = W / 2 + rng.uniform(-40, 40), H * rng.uniform(0.36, 0.44), rng.uniform(430, 500)
+    anello = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(anello).ellipse((cx - r, cy - r, cx + r, cy + r), outline=255, width=5)
+    m = np.asarray(anello, np.float32) / 255.0
+    for raggio, peso in ((4, 0.9), (16, 0.6), (45, 0.35)):
+        a += _sfoca(m, raggio)[..., None] * grad[None] * peso * 0.6
+    a = a * (1 - m[..., None] * 0.5) + m[..., None] * (grad[None] * 0.5 + 127) * 0.5
+
+    # scie diagonali (come i tagli del logo)
+    scie = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(scie)
+    for _ in range(rng.integers(5, 9)):
+        lato = rng.choice([0, 1])
+        x0 = rng.uniform(-200, 300) if lato == 0 else rng.uniform(600, 1200)
+        y0 = rng.uniform(200, 1800)
+        lung, ang = rng.uniform(300, 900), np.radians(rng.uniform(18, 32))
+        dx, dy = np.cos(ang) * lung, -np.sin(ang) * lung
+        spess = rng.uniform(2, 6)
+        nx, ny = -dy / lung * spess, dx / lung * spess
+        d.polygon([(x0, y0), (x0 + dx * 0.5 + nx, y0 + dy * 0.5 + ny), (x0 + dx, y0 + dy),
+                   (x0 + dx * 0.5 - nx, y0 + dy * 0.5 - ny)], fill=int(rng.uniform(140, 255)))
+    m = np.asarray(scie, np.float32) / 255.0
+    # al centro (dove ci sono le scritte) le scie sono molto più deboli
+    m *= 0.12 + 0.88 * np.clip(np.abs(np.linspace(-1, 1, W, dtype=np.float32)) * 1.6 - 0.35, 0, 1)[None, :]
+    a += _sfoca(m, 10)[..., None] * grad[None] * 0.9
+    a += m[..., None] * 200
+
+    # scintille
+    sc = np.zeros((H, W), np.float32)
+    n = 420
+    px = np.concatenate([rng.beta(0.7, 2.5, n // 2), 1 - rng.beta(0.7, 2.5, n // 2)]) * (W - 1)
+    py = rng.uniform(0, H - 1, n)
+    sc[py.astype(int), px.astype(int)] = rng.uniform(0.3, 1.0, n)
+    sc = cv2.dilate(sc, np.ones((2, 2), np.uint8))
+    a += _sfoca(sc, 3)[..., None] * grad[None] * 2.2 + sc[..., None] * 160
+
+    # grana leggera
+    a += rng.normal(0, 3.5, (H // 2, W // 2, 1)).astype(np.float32).repeat(2, 0).repeat(2, 1)
+    return a
 
 
 def etichetta_data(s, lunga=False):
@@ -175,82 +321,88 @@ def stato_biglietti(s, soglia):
     return f"{s.biglietti} BIGLIETTI"
 
 
+GRIGIO = (140, 140, 155)
+BIANCO = (255, 255, 255)
+
+
 def grafica_settimana(serate, seme):
     c = cfg()
-    img = sfondo(c["c1"], c["c2"], seme)
-    d = ImageDraw.Draw(img)
-    testata(img, d, c)
+    t = Tela(c, seme)
+    t.logo(230, altezza_max=250)
     prossime = [s for s in serate if s.data <= serate[0].data + timedelta(days=7)][:3]
     titolo1, titolo2 = ("QUESTA", "SETTIMANA") if len(prossime) > 1 else ("PROSSIMA", "SERATA")
-    centrato(d, 470, titolo1, anton(150))
-    centrato(d, 620, titolo2, adatta(d, titolo2, anton, 150, W - 120), c["c2"])
+    d = ImageDraw.Draw(Image.new("L", (1, 1)))
+    t.testo(500, titolo1, anton(130), skew=0.2, forza=1.1)
+    t.testo(630, titolo2, adatta(d, titolo2, anton, 130, W - 200), skew=0.2, forza=1.1)
     y = 840
     for s in prossime:
-        d.rounded_rectangle((90, y, W - 90, y + 205), radius=36, fill=(22, 14, 34), outline=c["c2"], width=3)
-        d.text((140, y + 24), etichetta_data(s), font=dm(38, 700), fill=c["c2"])
-        d.text((140, y + 62), s.nome.upper(), font=adatta(d, s.nome.upper(), anton, 62, 560), fill=(255, 255, 255))
+        t.riquadro((90, y, W - 90, y + 200))
+        t.testo(y + 24, etichetta_data(s), dm(36, 700), BIANCO, glow=c["c1"], forza=0.7, x=140)
+        t.testo(y + 66, s.nome.upper(), adatta(d, s.nome.upper(), anton, 60, 540), BIANCO, glow="gradiente",
+                forza=0.6, x=140)
         if s.locale:
-            d.text((140, y + 152), s.locale, font=adatta(d, s.locale, lambda z: dm(z, 500), 32, W - 280), fill=(210, 210, 220))
+            t.testo(y + 148, s.locale, adatta(d, s.locale, lambda z: dm(z, 500), 30, W - 280), (215, 215, 230),
+                    glow=None, x=140)
         stato = stato_biglietti(s, c["soglia_ultimi"])
         if stato:
-            fp = dm(32, 800)
+            fp = dm(30, 800)
             w = d.textlength(stato, font=fp)
-            bg = (120, 120, 130) if s.sold_out else c["accento"]
-            d.rounded_rectangle((W - 140 - w - 40, y + 36, W - 140, y + 94), radius=30, fill=bg)
-            d.text((W - 140 - w - 20, y + 46), stato, font=fp, fill=(10, 10, 10))
+            t.pillola(y + 34, stato, fp, GRIGIO if s.sold_out else c["c2"], x_centro=W - 140 - (w + 88) / 2)
         y += 222
-    pillola(d, 1515, c["invito"], adatta(d, c["invito"], lambda z: dm(z, 800), 44, W - 220), (255, 255, 255))
-    return img
+    t.pillola(1495, c["invito"], adatta(d, c["invito"], lambda z: dm(z, 800), 42, W - 240))
+    return t.immagine()
 
 
 def grafica_focus(s, seme):
     c = cfg()
-    img = sfondo(c["c2"], c["c1"], seme)
-    d = ImageDraw.Draw(img)
-    testata(img, d, c)
-    centrato(d, 560, etichetta_data(s, lunga=True), dm(52, 700), c["accento"])
+    t = Tela(c, seme)
+    t.logo(230, altezza_max=230)
+    d = ImageDraw.Draw(Image.new("L", (1, 1)))
+    t.testo(520, etichetta_data(s, lunga=True), dm(50, 800), BIANCO, glow=c["c1"], forza=0.9)
     parole = s.nome.upper().split()
-    righe = [" ".join(parole[: (len(parole) + 1) // 2]), " ".join(parole[(len(parole) + 1) // 2:])] if len(parole) > 1 else [s.nome.upper()]
-    y = 650
-    for i, r in enumerate(righe):
-        f = adatta(d, r, anton, 260, W - 120)
-        centrato(d, y, r, f, (255, 255, 255) if i == 0 else c["c2"])
-        y += int(f.size * 1.05)
-    y = max(y + 30, 1220)
+    righe = ([" ".join(parole[: (len(parole) + 1) // 2]), " ".join(parole[(len(parole) + 1) // 2:])]
+             if len(parole) > 1 else [s.nome.upper()])
+    y = 610
+    for r in righe:
+        f = adatta(d, r, anton, 240, W - 200)
+        t.testo(y, r, f, skew=0.2, forza=1.25)
+        y += int(f.size * 1.12)
+    y = max(y + 60, 1170)
     if s.locale:
-        centrato(d, y, s.locale, adatta(d, s.locale, lambda z: dm(z, 600), 50, W - 120))
-        y += 70
+        t.testo(y, s.locale, adatta(d, s.locale, lambda z: dm(z, 700), 50, W - 120), BIANCO, glow="gradiente", forza=0.5)
+        y += 72
     dettagli = " · ".join(x for x in (s.orario, s.prezzo) if x)
     if dettagli:
-        centrato(d, y, dettagli, adatta(d, dettagli, lambda z: dm(z, 500), 46, W - 120), (220, 220, 230))
+        t.testo(y, dettagli, adatta(d, dettagli, lambda z: dm(z, 500), 44, W - 120), (220, 220, 235), glow=None)
     stato = stato_biglietti(s, c["soglia_ultimi"])
     if stato and not s.sold_out and not stato.startswith("ULTIMI"):
         stato = "ANCORA " + stato
     if stato:
-        pillola(d, 1370, stato, dm(50, 800), (120, 120, 130) if s.sold_out else c["accento"])
-    centrato(d, 1500, "Rispondi a questa storia per entrare", dm(40, 600))
-    return img
+        t.pillola(1340, stato, dm(48, 800), GRIGIO if s.sold_out else "gradiente")
+    t.testo(1480, "Rispondi a questa storia per prenotare", dm(38, 600), BIANCO, glow=None)
+    return t.immagine()
 
 
 def grafica_ultimi(s, oggi, seme):
     c = cfg()
-    img = sfondo(c["c2"], c["accento"], seme)
-    d = ImageDraw.Draw(img)
-    testata(img, d, c)
+    t = Tela(c, seme)
+    t.logo(230, altezza_max=230)
+    d = ImageDraw.Draw(Image.new("L", (1, 1)))
     if s.biglietti and not s.sold_out and s.biglietti <= c["soglia_ultimi"]:
-        centrato(d, 430, "ULTIMI", anton(230))
-        centrato(d, 650, str(s.biglietti), anton(380), c["accento"])
-        centrato(d, 1070, "BIGLIETTI" if s.biglietti > 1 else "BIGLIETTO", anton(180))
+        t.testo(500, "ULTIMI", anton(200), skew=0.2, forza=1.1)
+        t.testo(700, str(s.biglietti), anton(340), BIANCO, glow=c["c2"], skew=0.2, forza=1.8)
+        t.testo(1110, "BIGLIETTI" if s.biglietti > 1 else "BIGLIETTO", anton(150), skew=0.2, forza=1.0)
+        sotto = f"{s.nome.upper()} · {etichetta_data(s)}"
+        t.testo(1330, sotto, adatta(d, sotto, lambda z: dm(z, 700), 46, W - 120), BIANCO, glow=None)
     else:
         quando = "STASERA" if s.data == oggi else "DOMANI" if s.data == oggi + timedelta(days=1) else etichetta_data(s)
-        centrato(d, 580, quando, adatta(d, quando, anton, 280, W - 120), c["accento"])
-        centrato(d, 900, s.nome.upper(), adatta(d, s.nome.upper(), anton, 220, W - 120))
+        t.testo(560, quando, adatta(d, quando, anton, 250, W - 200), BIANCO, glow=c["c2"], skew=0.2, forza=1.5)
+        t.testo(880, s.nome.upper(), adatta(d, s.nome.upper(), anton, 200, W - 200), skew=0.2, forza=1.1)
         if s.locale:
-            centrato(d, 1180, s.locale, adatta(d, s.locale, lambda z: dm(z, 600), 50, W - 120))
-    sotto = f"{s.nome.upper()} · {etichetta_data(s)}"
-    centrato(d, 1350, sotto, adatta(d, sotto, lambda z: dm(z, 700), 50, W - 120))
-    pillola(d, 1450, "SCRIVICI ORA", dm(50, 800), (255, 255, 255))
-    return img
+            t.testo(1150, s.locale, adatta(d, s.locale, lambda z: dm(z, 700), 50, W - 120), BIANCO, glow="gradiente",
+                    forza=0.5)
+    t.pillola(1425, "SCRIVICI ORA", dm(48, 800))
+    return t.immagine()
 
 
 def crea(tipo, seme=0):

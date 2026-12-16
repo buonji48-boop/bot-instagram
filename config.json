@@ -41,9 +41,8 @@
   "grafiche": {
     "nome": "ZYRO",
     "sottotitolo": "EVENTI · ROMA",
-    "colore_1": "#9628FF",
-    "colore_2": "#FF288C",
-    "accento": "#FFE63C",
+    "colore_1": "#1E6EFF",
+    "colore_2": "#FF1E50",
     "soglia_ultimi_biglietti": 20,
     "invito": "RISPONDI PER PRENOTARE",
     "messaggio_risposta": ""
